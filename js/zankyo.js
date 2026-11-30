@@ -2,10 +2,23 @@
 // 動画は開いたときにだけ読み込み、閉じたら止める
 
 (function () {
+  // 新しい順
   const VIDEOS = [
+    {
+      id: 'ap_gK8pK4_c',
+      title: 'めんめの発表会 2026',
+    },
+    {
+      id: 'V_00SwQTfd8',
+      title: 'めんめの発表会 2026 KIHEN（トランペット三重奏）',
+    },
     {
       id: 's70QzgadGv4',
       title: '高松ミュージックブルーフェス 2026',
+    },
+    {
+      id: 'EzogkIzxztE',
+      title: 'めんめの発表会 2025',
     },
     {
       id: 'ds32r6ToNsU',
@@ -16,6 +29,11 @@
       id: 'eoiEKFccljY',
       title: '高松ミュージックブルーフェス 2024 5重奏',
       program: ['ハトと少年', 'MELA!', '人生のメリーゴーランド', '魔女の宅急便', 'Bye-Good-Bye', '虹'],
+    },
+    {
+      id: 'B2NSJvSkttw',
+      title: 'トランペット三重奏（2018）',
+      program: ['Somewhere over the rainbow', 'ひこうき雲', '宇宙戦艦ヤマト'],
     },
   ];
 
