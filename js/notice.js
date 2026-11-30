@@ -414,6 +414,7 @@
   async function showList(force) {
     force = force || (await pushArrived());
     const cached = loadedAt && Date.now() - loadedAt < LIST_KEEP;
+    let loadFailed = false;
     if (cached) renderList();
     if (!cached || force) {
       if (!cached) $('noticeList').innerHTML = '<p class="note notice-empty">読み込んでいます…</p>';
@@ -423,9 +424,10 @@
       } catch (e) {
         if (!cached) {
           $('noticeList').innerHTML = '<p class="note notice-empty">お知らせを読み込めませんでした。インターネットにつながっているか確認してください。</p>';
-          return;
+          return false;
         }
         $('noticeSendNote').textContent = 'いまは新しいお知らせを確かめられませんでした。前に読み込んだものを出しています。';
+        loadFailed = true;
       }
     }
     // 持ち主だけ：だれが読んだか（これは開くたびに確かめる）
@@ -443,6 +445,7 @@
       }
     }
     await markRead();
+    return !loadFailed;
   }
 
   // まだ読んでいないお知らせを「読んだ」にする。名前が決まっていれば、読んだことを書いた側に知らせる
@@ -523,10 +526,21 @@
   // 新しいお知らせを確かめる（とっておいた一覧を読み直す）
   $('noticeReload').addEventListener('click', async () => {
     const button = $('noticeReload');
+    const label = button.textContent;
+    const before = new Set(items.map(seenKey));
     button.disabled = true;
+    button.textContent = '確かめています…';
     $('noticeSendNote').textContent = '';
-    await showList(true);
+    const ok = await showList(true);
     button.disabled = false;
+    button.textContent = label;
+    // 押したことがわかるように、結果をひとこと出す
+    if (ok && !$('noticeSendNote').textContent) {
+      const added = items.filter((n) => !before.has(seenKey(n))).length;
+      $('noticeSendNote').textContent = added
+        ? `新しいお知らせが${added}件ありました。`
+        : '確かめました。新しいお知らせはありません。';
+    }
   });
 
   // 名前を入れた人ならだれでも：お知らせを書いて全員に送る
