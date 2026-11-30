@@ -715,6 +715,14 @@
         <div class="notice-card notice-compose" id="noticeCompose" hidden>
           <input type="text" id="noticeTitleInput" maxlength="60" placeholder="見出し">
           <textarea id="noticeBodyInput" rows="6" maxlength="2000" placeholder="本文"></textarea>
+          <div class="notice-attach" id="noticeAttachBox">
+            <label class="btn small notice-attach-btn">
+              📎 ファイルをつける
+              <input type="file" id="noticeFileInput" multiple hidden>
+            </label>
+            <span class="note small-note">PDF・写真など、3つまで（1つ10MBまで）</span>
+            <ul class="notice-files notice-picked" id="noticePicked"></ul>
+          </div>
           <div class="notice-row">
             <button class="ens-btn outline" id="noticeCancel" type="button">やめる</button>
             <button class="ens-btn gold" id="noticeSend">全員に送る</button>

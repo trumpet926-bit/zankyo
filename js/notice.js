@@ -17,6 +17,9 @@
   const LIST_KEY = 'practice-app-notice-list'; // とっておいた一覧 { items, at }
   const MINE_KEY = 'practice-app-notice-mine'; // 自分が書いたお知らせの id（消せるように）
   const LIST_KEEP = 30 * 86400000; // 1か月
+  const MINE_COMMENT_KEY = 'practice-app-notice-mine-comments'; // 自分が書いたコメントの id（消せるように）
+  const FILE_MAX = 10 * 1024 * 1024; // 添付は1つ10MBまで
+  const FILE_COUNT = 3;
 
   let items = [];
   let reads = {};
@@ -75,6 +78,215 @@
     } catch (e) {
       // 保存できなくても、消すボタンが出ないだけ
     }
+  }
+
+  function mineCommentIds() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(MINE_COMMENT_KEY) || '[]'));
+    } catch (e) {
+      return new Set();
+    }
+  }
+  function addMineComment(id) {
+    const mine = mineCommentIds();
+    mine.add(id);
+    try {
+      localStorage.setItem(MINE_COMMENT_KEY, JSON.stringify([...mine].slice(-300)));
+    } catch (e) {
+      // 保存できなくても、消すボタンが出ないだけ
+    }
+  }
+
+  function formatSize(bytes) {
+    if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+  }
+  function fileIcon(mime) {
+    if (/pdf/.test(mime)) return '📄';
+    if (/^image\//.test(mime)) return '🖼️';
+    if (/^audio\//.test(mime)) return '🎵';
+    if (/^video\//.test(mime)) return '🎬';
+    return '📎';
+  }
+
+  // 添付を開く：受け取り口から読み込んで、端末で開く（読み込んだものは、開いているあいだとっておく）
+  const fileUrls = {};
+  async function openFile(f, button) {
+    let url = fileUrls[f.id];
+    if (!url) {
+      const label = button.textContent;
+      button.disabled = true;
+      button.textContent = '読み込んでいます…';
+      try {
+        const res = await fetch(`${NOTICE_URL}?action=notice-file&id=${encodeURIComponent(f.id)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        const bin = atob(data.data);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        url = fileUrls[f.id] = URL.createObjectURL(new Blob([bytes], { type: data.mime || f.mime }));
+        button.textContent = label;
+      } catch (e) {
+        button.textContent = e.message === 'gone' ? 'このファイルはもうありません' : '開けませんでした（もう一度押す）';
+        button.disabled = false;
+        return;
+      }
+      button.disabled = false;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    // PDF・写真はそのまま開く。そのほかは保存する
+    if (!/pdf|^image\//.test(f.mime)) a.download = f.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  function filesList(files) {
+    const ul = document.createElement('ul');
+    ul.className = 'notice-files';
+    files.forEach((f) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'notice-file';
+      b.textContent = `${fileIcon(f.mime)} ${f.name}（${formatSize(f.size)}）`;
+      b.addEventListener('click', () => openFile(f, b));
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  // ---------- コメント ----------
+  const openThreads = new Set(); // コメント欄を開いているお知らせ（一覧を出し直しても開いたまま）
+  function commentBox(n) {
+    const comments = n.comments || [];
+    const wrap = document.createElement('div');
+    wrap.className = 'notice-thread';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'notice-thread-toggle';
+    const open = openThreads.has(n.id);
+    toggle.textContent = comments.length ? `💬 コメント ${comments.length}件${open ? '' : 'を見る'}` : '💬 コメントする';
+    toggle.setAttribute('aria-expanded', String(open));
+    wrap.appendChild(toggle);
+    toggle.addEventListener('click', () => {
+      if (openThreads.has(n.id)) openThreads.delete(n.id);
+      else openThreads.add(n.id);
+      wrap.replaceWith(commentBox(n));
+    });
+    if (!open) return wrap;
+
+    const mine = mineCommentIds();
+    const list = document.createElement('div');
+    list.className = 'notice-comments';
+    comments.forEach((c) => {
+      const item = document.createElement('div');
+      item.className = 'notice-comment';
+      const head = document.createElement('div');
+      head.className = 'notice-comment-head';
+      const who = document.createElement('span');
+      who.className = 'notice-author';
+      who.textContent = c.name;
+      const when = document.createElement('span');
+      when.className = 'notice-date';
+      when.textContent = formatDate(c.at);
+      head.append(who, when);
+      if (isOwner() || mine.has(c.id)) head.appendChild(commentDelete(n, c));
+      const body = document.createElement('p');
+      body.className = 'notice-comment-body';
+      body.textContent = c.body;
+      item.append(head, body);
+      list.appendChild(item);
+    });
+    wrap.appendChild(list);
+
+    if (!writerName()) {
+      const p = document.createElement('p');
+      p.className = 'note small-note';
+      p.textContent = 'コメントするには、上でお名前を入れてください。';
+      wrap.appendChild(p);
+      return wrap;
+    }
+    const form = document.createElement('form');
+    form.className = 'notice-comment-form';
+    const input = document.createElement('textarea');
+    input.rows = 1;
+    input.maxLength = 500;
+    input.placeholder = 'コメントを書く';
+    const send = document.createElement('button');
+    send.type = 'submit';
+    send.className = 'ens-btn gold';
+    send.textContent = '送る';
+    const note = document.createElement('p');
+    note.className = 'note small-note notice-send-note';
+    form.append(input, send);
+    wrap.append(form, note);
+    input.addEventListener('input', () => {
+      input.style.height = 'auto';
+      input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = input.value.trim();
+      if (!body) return;
+      send.disabled = true;
+      note.textContent = '送っています…';
+      try {
+        const res = await post({ action: 'notice-comment', notice: n.id, ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), name: writerName(), body });
+        if (!res.ok) {
+          note.textContent = res.error === 'wait'
+            ? '続けて送るときは、少し待ってからにしてください。'
+            : res.error === 'gone'
+              ? 'このお知らせは消されています。'
+              : 'まだ準備中です。タカシの作業が終わると、コメントできるようになります。';
+          send.disabled = false;
+          return;
+        }
+        addMineComment(res.id);
+        n.comments = [...comments, { id: res.id, at: Date.now(), name: writerName(), body }];
+        await loadList(true).catch(() => {});
+        renderList();
+      } catch (err) {
+        note.textContent = '送れませんでした。インターネットにつながっているか確認してください。';
+        send.disabled = false;
+      }
+    });
+    return wrap;
+  }
+
+  function commentDelete(n, c) {
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'notice-comment-del';
+    del.textContent = '消す';
+    let armed = false;
+    del.addEventListener('click', async () => {
+      if (!armed) {
+        armed = true;
+        del.textContent = 'もう一度押すと消えます';
+        setTimeout(() => {
+          armed = false;
+          del.textContent = '消す';
+        }, 3000);
+        return;
+      }
+      del.disabled = true;
+      try {
+        const res = await post({ action: 'notice-comment-delete', ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), id: c.id });
+        if (!res.ok) throw new Error(res.error);
+        n.comments = (n.comments || []).filter((x) => x.id !== c.id);
+        await loadList(true).catch(() => {});
+        renderList();
+      } catch (e) {
+        del.disabled = false;
+        del.textContent = '消せませんでした';
+      }
+    });
+    return del;
   }
 
   // force でなければ、とっておいた一覧（1か月以内）をそのまま使う
@@ -189,6 +401,7 @@
         p.textContent = n.body;
         card.appendChild(p);
       }
+      if (n.files && n.files.length) card.appendChild(filesList(n.files));
       if (n.edited) {
         const e = document.createElement('p');
         e.className = 'notice-edited';
@@ -203,6 +416,7 @@
         wrap.appendChild(deleteButton(n));
         card.appendChild(wrap);
       }
+      card.appendChild(commentBox(n));
       box.appendChild(card);
     });
   }
@@ -280,6 +494,7 @@
       $('noticeTitleInput').value = n.title || '';
       $('noticeBodyInput').value = n.body || '';
       $('noticeSend').textContent = '更新する';
+      $('noticeAttachBox').hidden = true; // 添付はそのまま（なおすのは見出しと本文だけ）
       $('noticeCompose').hidden = false;
       $('noticeWrite').hidden = true;
       $('noticeSendNote').textContent = '直したら「更新する」を押してください。読んだ人にも、もう一度お知らせします。';
@@ -291,6 +506,7 @@
   function stopEditing() {
     editingId = null;
     $('noticeSend').textContent = '全員に送る';
+    $('noticeAttachBox').hidden = false;
   }
 
   // 書くときの名前（持ち主は名前を入れていなければ「タカシ」）
@@ -543,11 +759,80 @@
     }
   });
 
+  // ---------- 添付を選ぶ ----------
+  let picked = [];
+  function renderPicked() {
+    const ul = $('noticePicked');
+    ul.innerHTML = '';
+    picked.forEach((f, i) => {
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.className = 'notice-file';
+      span.textContent = `${fileIcon(f.type)} ${f.name}（${formatSize(f.size)}）`;
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'notice-unpick';
+      x.setAttribute('aria-label', `${f.name} を外す`);
+      x.textContent = '×';
+      x.addEventListener('click', () => {
+        picked.splice(i, 1);
+        renderPicked();
+      });
+      li.append(span, x);
+      ul.appendChild(li);
+    });
+  }
+  $('noticeFileInput').addEventListener('change', () => {
+    const input = $('noticeFileInput');
+    const notes = [];
+    [...input.files].forEach((f) => {
+      if (f.size > FILE_MAX) notes.push(`「${f.name}」は大きすぎます（10MBまで）。`);
+      else if (picked.length >= FILE_COUNT) notes.push(`つけられるのは${FILE_COUNT}つまでです。`);
+      else picked.push(f);
+    });
+    input.value = '';
+    $('noticeSendNote').textContent = [...new Set(notes)].join(' ');
+    renderPicked();
+  });
+  function clearPicked() {
+    picked = [];
+    renderPicked();
+  }
+
+  function readBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(file);
+    });
+  }
+
+  // 選んだ添付を受け取り口に送って、id を集める
+  async function uploadPicked() {
+    const ids = [];
+    for (let i = 0; i < picked.length; i++) {
+      const f = picked[i];
+      $('noticeSendNote').textContent = `ファイルを送っています（${i + 1}/${picked.length}）…`;
+      const res = await post({
+        action: 'notice-upload',
+        ownerKey: isOwner() ? ownerKey() : undefined,
+        reader: readerId(),
+        fileName: f.name,
+        mime: f.type || 'application/octet-stream',
+        data: await readBase64(f),
+      });
+      if (!res.ok) throw new Error(res.error === 'size' ? 'size' : 'upload');
+      ids.push(res.file.id);
+    }
+    return ids;
+  }
+
   // 名前を入れた人ならだれでも：お知らせを書いて全員に送る
   $('noticeSend').addEventListener('click', async () => {
     const title = $('noticeTitleInput').value.trim();
     const body = $('noticeBodyInput').value.trim();
-    if (!title && !body) {
+    if (!title && !body && (editingId || !picked.length)) {
       $('noticeSendNote').textContent = '見出しか本文を書いてください。';
       return;
     }
@@ -575,7 +860,18 @@
       return;
     }
     try {
-      const res = await post({ action: 'notice-post', ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), name: writerName(), title, body });
+      let files = [];
+      try {
+        files = await uploadPicked();
+      } catch (e) {
+        $('noticeSendNote').textContent = e.message === 'size'
+          ? 'ファイルが大きすぎて送れませんでした（10MBまで）。'
+          : 'ファイルを送れませんでした。電波のよいところで、もう一度お試しください。';
+        $('noticeSend').disabled = false;
+        return;
+      }
+      $('noticeSendNote').textContent = '送っています…';
+      const res = await post({ action: 'notice-post', ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), name: writerName(), title, body, files });
       if (!res.ok) {
         $('noticeSendNote').textContent = res.error === 'wait'
           ? '続けて送るときは、1分ほど待ってからにしてください。'
@@ -589,6 +885,7 @@
       markSeen([res.id]); // 自分が書いたものは「新着」にしない
       $('noticeTitleInput').value = '';
       $('noticeBodyInput').value = '';
+      clearPicked();
       $('noticeCompose').hidden = true;
       $('noticeWrite').hidden = false;
       const push = res.push || {};
@@ -624,6 +921,7 @@
     $('noticeTitleInput').focus();
   });
   $('noticeCancel').addEventListener('click', () => {
+    clearPicked();
     $('noticeCompose').hidden = true;
     $('noticeWrite').hidden = false;
     if (editingId) {
