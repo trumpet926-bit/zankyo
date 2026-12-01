@@ -782,15 +782,56 @@
       ul.appendChild(li);
     });
   }
-  $('noticeFileInput').addEventListener('change', () => {
+  // 写真は、長い辺を2000ピクセルまでに縮めて JPEG にする（小さい写真・動く GIF はそのまま）
+  const PHOTO_EDGE = 2000;
+  async function shrinkPhoto(file) {
+    if (!/^image\//.test(file.type) || /gif|svg/.test(file.type)) return file;
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch (e) {
+      return file; // 読めない形式（HEIC など）は、そのまま
+    }
+    const scale = Math.min(1, PHOTO_EDGE / Math.max(bitmap.width, bitmap.height));
+    if (scale === 1 && file.size <= 1024 * 1024) {
+      bitmap.close();
+      return file; // もう十分小さい
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff'; // 透明な部分は白に
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    const name = file.name.replace(/\.[^.]*$/, '') + '.jpg';
+    return new File([blob], name, { type: 'image/jpeg' });
+  }
+
+  $('noticeFileInput').addEventListener('change', async () => {
     const input = $('noticeFileInput');
-    const notes = [];
-    [...input.files].forEach((f) => {
-      if (f.size > FILE_MAX) notes.push(`「${f.name}」は大きすぎます（10MBまで）。`);
-      else if (picked.length >= FILE_COUNT) notes.push(`つけられるのは${FILE_COUNT}つまでです。`);
-      else picked.push(f);
-    });
+    const chosen = [...input.files];
     input.value = '';
+    const notes = [];
+    const send = $('noticeSend');
+    send.disabled = true;
+    for (const original of chosen) {
+      if (picked.length >= FILE_COUNT) {
+        notes.push(`つけられるのは${FILE_COUNT}つまでです。`);
+        break;
+      }
+      let f = original;
+      if (/^image\//.test(f.type)) {
+        $('noticeSendNote').textContent = '写真を小さくしています…';
+        f = await shrinkPhoto(f).catch(() => original);
+      }
+      if (f.size > FILE_MAX) notes.push(`「${f.name}」は大きすぎます（10MBまで）。`);
+      else picked.push(f);
+    }
+    send.disabled = false;
     $('noticeSendNote').textContent = [...new Set(notes)].join(' ');
     renderPicked();
   });
