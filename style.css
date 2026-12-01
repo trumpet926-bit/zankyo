@@ -2144,3 +2144,10 @@ button.notice-file:active { background: var(--panel); }
 .notice-comment-form textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: none; }
 .notice-comment-form .ens-btn { padding: 10px 18px; white-space: nowrap; }
 .notice-thread .notice-send-note { margin-top: 6px; }
+/* 添付の小さな見本（写真・PDF の1ページ目）（2026-12-01） */
+.notice-file.has-thumb { display: grid; gap: 8px; padding: 8px; }
+.notice-thumb { display: grid; place-items: center; min-height: 140px; max-height: 420px; overflow: hidden; border-radius: 10px; background: var(--panel); color: var(--muted); font-size: 13px; }
+.notice-thumb.ready { background: #fff; }
+.notice-thumb img { display: block; width: 100%; max-height: 420px; object-fit: cover; object-position: top; }
+.notice-thumb.failed { min-height: 60px; }
+.notice-file.has-thumb .notice-file-label { padding: 0 6px 2px; }

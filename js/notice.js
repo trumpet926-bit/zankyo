@@ -110,29 +110,148 @@
   }
 
   // 添付を開く：受け取り口から読み込んで、端末で開く（読み込んだものは、開いているあいだとっておく）
-  const fileUrls = {};
-  async function openFile(f, button) {
-    let url = fileUrls[f.id];
-    if (!url) {
-      const label = button.textContent;
-      button.disabled = true;
-      button.textContent = '読み込んでいます…';
-      try {
+  const fileBlobs = {}; // 読み込んだ添付（アプリを開いているあいだ）
+  async function fileBlob(f) {
+    if (!fileBlobs[f.id]) {
+      fileBlobs[f.id] = (async () => {
         const res = await fetch(`${NOTICE_URL}?action=notice-file&id=${encodeURIComponent(f.id)}`);
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
         const bin = atob(data.data);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        url = fileUrls[f.id] = URL.createObjectURL(new Blob([bytes], { type: data.mime || f.mime }));
-        button.textContent = label;
-      } catch (e) {
-        button.textContent = e.message === 'gone' ? 'このファイルはもうありません' : '開けませんでした（もう一度押す）';
-        button.disabled = false;
-        return;
-      }
-      button.disabled = false;
+        return new Blob([bytes], { type: data.mime || f.mime });
+      })();
+      fileBlobs[f.id].catch(() => delete fileBlobs[f.id]); // 失敗したら、次は読み直す
     }
+    return fileBlobs[f.id];
+  }
+
+  // ---------- 添付の小さな見本（写真・PDF の1ページ目） ----------
+  // 作った見本は端末にとっておく（添付は中身が変わらないので、次からは読み込まずに出せる）
+  const THUMB_CACHE = 'zankyo-notice-thumbs';
+  const THUMB_WIDTH = 900;
+  const canPreview = (f) => /^image\/(jpeg|png|webp|gif)$/.test(f.mime) || /pdf/.test(f.mime);
+
+  async function cachedThumb(id) {
+    try {
+      if (!window.caches) return null;
+      const hit = await (await caches.open(THUMB_CACHE)).match(`thumb/${id}`);
+      return hit ? await hit.blob() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  async function saveThumb(id, blob) {
+    try {
+      if (window.caches) await (await caches.open(THUMB_CACHE)).put(`thumb/${id}`, new Response(blob, { headers: { 'Content-Type': 'image/jpeg' } }));
+    } catch (e) {
+      // とっておけなくても、次にまた作るだけ
+    }
+  }
+
+  function canvasJpeg(canvas) {
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+  }
+
+  async function imageThumb(blob) {
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(1, THUMB_WIDTH / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvasJpeg(canvas);
+  }
+
+  // PDF は pdf.js（必要になったときだけ読み込む）で1ページ目を絵にする
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  let pdfjsReady = null;
+  function loadPdfjs() {
+    if (!pdfjsReady) {
+      pdfjsReady = loadScript(`${PDFJS}pdf.min.js`).then(() => {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.js`;
+        return window.pdfjsLib;
+      });
+      pdfjsReady.catch(() => { pdfjsReady = null; });
+    }
+    return pdfjsReady;
+  }
+  async function pdfThumb(blob) {
+    const pdfjs = await loadPdfjs();
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+    try {
+      const pageOne = await doc.getPage(1);
+      const base = pageOne.getViewport({ scale: 1 });
+      const viewport = pageOne.getViewport({ scale: THUMB_WIDTH / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await pageOne.render({ canvasContext: ctx, viewport }).promise;
+      return { blob: await canvasJpeg(canvas), pages: doc.numPages };
+    } finally {
+      doc.destroy();
+    }
+  }
+
+  async function makeThumb(f) {
+    const cached = await cachedThumb(f.id);
+    if (cached) return cached;
+    const blob = await fileBlob(f);
+    const thumb = /pdf/.test(f.mime) ? (await pdfThumb(blob)).blob : await imageThumb(blob);
+    if (thumb) saveThumb(f.id, thumb);
+    return thumb;
+  }
+
+  // 画面に見えてきたら見本を作る（スクロールしないと見えないものは、まだ読み込まない）
+  const thumbObserver = 'IntersectionObserver' in window
+    ? new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        thumbObserver.unobserve(e.target);
+        fillThumb(e.target);
+      });
+    }, { rootMargin: '300px' })
+    : null;
+
+  const thumbUrls = {};
+  async function fillThumb(box) {
+    const f = box._file;
+    try {
+      if (!thumbUrls[f.id]) thumbUrls[f.id] = URL.createObjectURL(await makeThumb(f));
+      const img = document.createElement('img');
+      img.alt = f.name;
+      img.src = thumbUrls[f.id];
+      box.replaceChildren(img);
+      box.classList.add('ready');
+    } catch (e) {
+      box.textContent = '見本を出せませんでした';
+      box.classList.add('failed');
+    }
+  }
+
+  async function openFile(f, button) {
+    let url;
+    const label = button.querySelector('.notice-file-label') || button;
+    const text = label.textContent;
+    button.disabled = true;
+    if (!fileBlobs[f.id]) label.textContent = '読み込んでいます…';
+    try {
+      url = URL.createObjectURL(await fileBlob(f));
+      label.textContent = text;
+    } catch (e) {
+      label.textContent = e.message === 'gone' ? 'このファイルはもうありません' : '開けませんでした（もう一度押す）';
+      button.disabled = false;
+      return;
+    }
+    button.disabled = false;
     const a = document.createElement('a');
     a.href = url;
     a.target = '_blank';
@@ -152,7 +271,21 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'notice-file';
-      b.textContent = `${fileIcon(f.mime)} ${f.name}（${formatSize(f.size)}）`;
+      if (canPreview(f)) {
+        // 見本つき：押すと大きく開く
+        b.classList.add('has-thumb');
+        const box = document.createElement('span');
+        box.className = 'notice-thumb';
+        box.textContent = '見本を読み込んでいます…';
+        box._file = f;
+        b.appendChild(box);
+        if (thumbObserver) thumbObserver.observe(box);
+        else fillThumb(box);
+      }
+      const label = document.createElement('span');
+      label.className = 'notice-file-label';
+      label.textContent = `${fileIcon(f.mime)} ${f.name}（${formatSize(f.size)}）`;
+      b.appendChild(label);
       b.addEventListener('click', () => openFile(f, b));
       li.appendChild(b);
       ul.appendChild(li);
