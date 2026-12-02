@@ -1,5 +1,6 @@
-// 時計（Garmin）からの操作を受け取る
-// 時計 → Garmin Connect アプリ → Firebase の remote/{番号}/cmd に命令が届き、ここで実行する。
+// 時計（Pixel Watch）からの操作を受け取る
+// 時計 → インターネット → Firebase の remote/{番号}/cmd に命令が届き、ここで実行する。
+// （以前の Garmin Venu 3 も同じしくみ。時計のアプリは C:/Users/trump/zankyo-watch）
 // 今の状態（テンポ・鳴っているか・録音中か）を remote/{番号}/status に書いて、時計に見せる。
 // 時計の番号は、プログラムには置かず、一度だけ ?watch=番号 のリンクで開いてこの端末に覚えさせる
 
@@ -55,13 +56,14 @@
     }).catch(() => {});
   }
 
-  function run(cmd) {
+  function run(cmd, c) {
     if (cmd === 'toggle') toggleMetronomeByUser();
     else if (cmd === 'up1') setBpm(settings.bpm + 1);
     else if (cmd === 'down1') setBpm(settings.bpm - 1);
     else if (cmd === 'up5') setBpm(settings.bpm + 5);
     else if (cmd === 'down5') setBpm(settings.bpm - 5);
     else if (cmd === 'rec') toggleRecording();
+    else if (cmd === 'set' && c && Number.isFinite(c.bpm)) setBpm(Math.round(c.bpm)); // リューズで回したテンポ
     setTimeout(writeStatus, 300);
   }
 
@@ -101,7 +103,7 @@
         }
         if (!c || c.seq === lastSeq) return;
         lastSeq = c.seq;
-        run(c.cmd);
+        run(c.cmd, c);
       });
       statusTimer = setInterval(writeStatus, 2000);
       writeStatus();
@@ -136,7 +138,7 @@
     $('watchToggle').className = listening ? 'btn danger full-width' : 'btn primary full-width';
     $('watchNote').textContent = listening
       ? '受け付け中です。この画面を開いたまま（画面が消えないようにしています）、時計で操作してください。'
-      : '押すと、時計（Venu 3）からメトロノームのスタート／ストップ、テンポ、録音を操作できます。';
+      : '押すと、時計（Pixel Watch）からメトロノームのスタート／ストップ、テンポ、録音を操作できます。';
   }
 
   $('watchToggle').addEventListener('click', () => (listening ? stop() : start()));
