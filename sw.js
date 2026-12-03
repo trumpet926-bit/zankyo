@@ -68,6 +68,31 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  // ほかのアプリの「共有」→「残響」（manifest の share_target）。届いたものをとっておいて、お知らせの書く欄を開く
+  if (request.method === 'POST' && new URL(request.url).pathname.endsWith('/share-target')) {
+    event.respondWith((async () => {
+      try {
+        const form = await request.formData();
+        const files = form.getAll('files').filter((f) => f && typeof f !== 'string' && f.size > 0).slice(0, 10);
+        await caches.delete('zankyo-share');
+        const cache = await caches.open('zankyo-share');
+        for (let i = 0; i < files.length; i++) {
+          await cache.put(`share-file-${i}`, new Response(files[i]));
+        }
+        const meta = {
+          title: String(form.get('title') || ''),
+          text: String(form.get('text') || ''),
+          url: String(form.get('url') || ''),
+          files: files.map((f) => ({ name: f.name, type: f.type })),
+        };
+        await cache.put('share-meta', new Response(JSON.stringify(meta)));
+      } catch (e) {
+        // 受け取れなかったときも、アプリは開く（「受け取れませんでした」と出る）
+      }
+      return Response.redirect(new URL('./?share=1', self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   // 毎回サーバーに「新しくなっていないか」を確かめる（GitHub の一時保存で古いファイルを使わないように）
   const fresh = request.mode === 'navigate'

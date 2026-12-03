@@ -9,6 +9,22 @@
   "display": "standalone",
   "background_color": "#FFFEFA",
   "theme_color": "#F2B705",
+  "share_target": {
+    "action": "./share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": ["*/*", "image/*", "application/pdf", ".pdf", ".jpg", ".jpeg", ".png", ".heic", ".doc", ".docx", ".xls", ".xlsx", ".txt"]
+        }
+      ]
+    }
+  },
   "icons": [
     {
       "src": "icons/icon-192.png?v=20261123",

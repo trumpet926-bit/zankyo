@@ -862,6 +862,7 @@
     settings.noticeName = name;
     saveSettings(settings);
     renderName();
+    if (sharedPending) applyShared(); // 共有で開いて、名前を入れたところ
     await markRead();
     renderList();
     if (localStorage.getItem(TOKEN_KEY)) registerPush().catch(() => {}); // 通知の登録にも名前を入れ直す
@@ -948,6 +949,9 @@
     const input = $('noticeFileInput');
     const chosen = [...input.files];
     input.value = '';
+    await addFiles(chosen);
+  });
+  async function addFiles(chosen) {
     const notes = [];
     const send = $('noticeSend');
     send.disabled = true;
@@ -967,7 +971,8 @@
     send.disabled = false;
     $('noticeSendNote').textContent = [...new Set(notes)].join(' ');
     renderPicked();
-  });
+    return notes.length === 0;
+  }
   function clearPicked() {
     picked = [];
     renderPicked();
@@ -1138,6 +1143,13 @@
       note.textContent = 'コピーされた文がありません。先にメールの文をコピーしてください。';
       return;
     }
+    note.textContent = fillText(text)
+      ? '貼りました。見出しと本文を確かめてから送ってね。'
+      : '貼りました。長すぎたので、本文の終わりを少し切りました（2000字まで）。';
+    usage.track('noticepaste');
+  });
+  // 見出し・本文の欄に入れる（すでに書いてあれば後ろに足す）。2000字に収まれば true
+  function fillText(text) {
     const { title, body } = splitPasted(text);
     const titleEl = $('noticeTitleInput');
     const bodyEl = $('noticeBodyInput');
@@ -1146,11 +1158,50 @@
     else addBody = [title, body].filter(Boolean).join('\n');
     const joined = [bodyEl.value.trim(), addBody].filter(Boolean).join('\n\n');
     bodyEl.value = joined.slice(0, 2000);
-    note.textContent = joined.length > 2000
-      ? '貼りました。長すぎたので、本文の終わりを少し切りました（2000字まで）。'
-      : '貼りました。見出しと本文を確かめてから送ってね。';
-    usage.track('noticepaste');
-  });
+    return joined.length <= 2000;
+  }
+
+  // ---------- ほかのアプリの「共有」→「残響」で届いたもの（sw.js がとっておく） ----------
+  let sharedPending = null;
+  async function takeShared() {
+    try {
+      const cache = await caches.open('zankyo-share');
+      const metaRes = await cache.match('share-meta');
+      if (!metaRes) return null;
+      const meta = await metaRes.json();
+      const files = [];
+      for (let i = 0; i < (meta.files || []).length; i++) {
+        const res = await cache.match(`share-file-${i}`);
+        if (!res) continue;
+        const info = meta.files[i];
+        files.push(new File([await res.blob()], info.name || `file-${i + 1}`, { type: info.type || '' }));
+      }
+      await caches.delete('zankyo-share');
+      return { ...meta, files };
+    } catch (e) {
+      return null;
+    }
+  }
+  async function applyShared() {
+    const s = sharedPending;
+    if (!s) return;
+    if (!writerName()) {
+      $('noticeSendNote').textContent = '共有されたものを書く欄に入れるには、先にお名前を入れてください。';
+      return;
+    }
+    sharedPending = null;
+    $('noticeCompose').hidden = false;
+    $('noticeWrite').hidden = true;
+    const text = [s.text, s.url].filter((v) => v && v.trim()).join('\n');
+    // ファイルだけ届いたときは、見出しにファイル名を入れない（自分で書いてもらう）
+    if (s.title && !text) $('noticeTitleInput').value ||= s.title.slice(0, 60);
+    else if (text) fillText(s.title && !/^(件名|subject)\s*[:：]/im.test(text) ? `件名: ${s.title}\n${text}` : text);
+    const ok = s.files.length ? await addFiles(s.files) : true;
+    if (ok) $('noticeSendNote').textContent = s.files.length
+      ? `ファイルを${Math.min(s.files.length, FILE_COUNT)}つつけました。見出しと本文を書いて送ってね。`
+      : '共有された文を入れました。見出しと本文を確かめてから送ってね。';
+    usage.track('noticeshare');
+  }
   $('noticeCancel').addEventListener('click', () => {
     clearPicked();
     $('noticeCompose').hidden = true;
@@ -1179,6 +1230,16 @@
   if (new URLSearchParams(location.search).get('notice')) {
     history.replaceState(null, '', location.pathname);
     openNotice();
+  }
+  // 「共有」→「残響」で開いたとき（?share=1）は、書く欄を開いて文とファイルを入れる
+  if (new URLSearchParams(location.search).get('share')) {
+    history.replaceState(null, '', location.pathname);
+    (async () => {
+      sharedPending = await takeShared();
+      await openNotice();
+      if (sharedPending) await applyShared();
+      else $('noticeSendNote').textContent = '共有されたものを受け取れませんでした。もう一度共有してみてください。';
+    })();
   }
   // アプリが開いているときに通知が届いたら（sw.js から）
   if ('serviceWorker' in navigator) {
