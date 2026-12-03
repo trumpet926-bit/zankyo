@@ -1102,18 +1102,27 @@
     let lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n')
       .map((l) => l.replace(/\s+$/, ''));
     let subject = '';
-    // 転送メールの見出し部分（差出人・日付など）は省き、件名は見出しに使う
+    let sender = '';
+    // 転送メールの見出し部分（差出人・日付など）は省き、件名は見出しに、差出人は名前だけ残す
     lines = lines.filter((l) => {
       const t = l.trim();
       if (MAIL_FORWARD.test(t)) return false;
       const m = t.match(MAIL_SUBJECT);
-      if (m) { if (!subject) subject = m[2].replace(/^(fwd?|転送)\s*[:：]\s*/i, '').trim(); return false; }
+      if (m) { if (!subject) subject = m[2].replace(/^((fwd?|転送)\s*[:：]\s*)+/i, '').trim(); return false; }
+      const f = t.match(/^(差出人|送信者|from)\s*[:：]\s*(.*)$/i);
+      if (f && !sender) {
+        // メールアドレスは載せない（名前だけ）
+        sender = f[2].replace(/<[^>]*>/g, '').replace(/\S+@\S+/g, '').replace(/["'“”]/g, '').trim();
+      }
       return !MAIL_HEADER.test(t);
     });
     while (lines.length && !lines[0].trim()) lines.shift();
     if (!subject && lines.length) subject = lines.shift().trim();
+    subject = subject.replace(/^【転送】\s*/, '');
     const body = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    return { title: subject, body };
+    // 転送だと一目でわかるように、見出しに【転送】、本文の頭に差出人を入れる
+    const from = `📩 ${sender ? `${sender} から` : ''}届いたメールの転送です`;
+    return { title: `【転送】${subject}`, body: [from, body].filter(Boolean).join('\n\n') };
   }
   $('noticePaste').addEventListener('click', async () => {
     const note = $('noticeSendNote');
