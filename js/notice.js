@@ -1094,6 +1094,54 @@
     $('noticeSendNote').textContent = '';
     $('noticeTitleInput').focus();
   });
+  // 「📋 コピーした文を貼る」：メールなどの文を、見出しと本文に分けて入れる
+  const MAIL_HEADER = /^(差出人|送信者|宛先|送信日時|日付|日時|cc|bcc|from|to|date|sent|reply-to)\s*[:：]/i;
+  const MAIL_SUBJECT = /^(件名|subject)\s*[:：]\s*(.*)$/i;
+  const MAIL_FORWARD = /^[-–—_=\s]*(forwarded message|転送されたメッセージ|original message|元のメッセージ)[-–—_=\s]*$/i;
+  function splitPasted(text) {
+    let lines = String(text || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').split('\n')
+      .map((l) => l.replace(/\s+$/, ''));
+    let subject = '';
+    // 転送メールの見出し部分（差出人・日付など）は省き、件名は見出しに使う
+    lines = lines.filter((l) => {
+      const t = l.trim();
+      if (MAIL_FORWARD.test(t)) return false;
+      const m = t.match(MAIL_SUBJECT);
+      if (m) { if (!subject) subject = m[2].replace(/^(fwd?|転送)\s*[:：]\s*/i, '').trim(); return false; }
+      return !MAIL_HEADER.test(t);
+    });
+    while (lines.length && !lines[0].trim()) lines.shift();
+    if (!subject && lines.length) subject = lines.shift().trim();
+    const body = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return { title: subject, body };
+  }
+  $('noticePaste').addEventListener('click', async () => {
+    const note = $('noticeSendNote');
+    let text = '';
+    try {
+      text = await navigator.clipboard.readText();
+    } catch (e) {
+      note.textContent = '貼り付けできませんでした。本文の欄を長押しして「貼り付け」を選んでください。';
+      $('noticeBodyInput').focus();
+      return;
+    }
+    if (!text.trim()) {
+      note.textContent = 'コピーされた文がありません。先にメールの文をコピーしてください。';
+      return;
+    }
+    const { title, body } = splitPasted(text);
+    const titleEl = $('noticeTitleInput');
+    const bodyEl = $('noticeBodyInput');
+    let addBody = body;
+    if (!titleEl.value.trim()) titleEl.value = title.slice(0, 60);
+    else addBody = [title, body].filter(Boolean).join('\n');
+    const joined = [bodyEl.value.trim(), addBody].filter(Boolean).join('\n\n');
+    bodyEl.value = joined.slice(0, 2000);
+    note.textContent = joined.length > 2000
+      ? '貼りました。長すぎたので、本文の終わりを少し切りました（2000字まで）。'
+      : '貼りました。見出しと本文を確かめてから送ってね。';
+    usage.track('noticepaste');
+  });
   $('noticeCancel').addEventListener('click', () => {
     clearPicked();
     $('noticeCompose').hidden = true;

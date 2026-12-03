@@ -2123,6 +2123,7 @@ html.theme-xmas .tool-section::before {
 .rec-main-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* お知らせ：添付ファイルとコメント（2026-12-01） */
+.notice-paste-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .notice-attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .notice-attach[hidden] { display: none; }
 .notice-attach-btn { cursor: pointer; }
