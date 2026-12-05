@@ -18,6 +18,7 @@
   const MINE_KEY = 'practice-app-notice-mine'; // 自分が書いたお知らせの id（消せるように）
   const LIST_KEEP = 30 * 86400000; // 1か月
   const MINE_COMMENT_KEY = 'practice-app-notice-mine-comments'; // 自分が書いたコメントの id（消せるように）
+  const SEEN_COMMENT_KEY = 'practice-app-notice-seen-comments'; // お知らせごとに、見たコメントのいちばん新しい時刻
   const FILE_MAX = 10 * 1024 * 1024; // 添付は1つ10MBまで
   const FILE_COUNT = 3;
 
@@ -294,6 +295,33 @@
   }
 
   // ---------- コメント ----------
+  // まだ見ていないコメント（自分が書いたものは除く）。コメント欄を開くと「見た」になる
+  function seenComments() {
+    try {
+      return JSON.parse(localStorage.getItem(SEEN_COMMENT_KEY) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function newComments(n) {
+    const seenAt = seenComments()[n.id] || 0;
+    const mine = mineCommentIds();
+    return (n.comments || []).filter((c) => c.at > seenAt && !mine.has(c.id));
+  }
+  function markCommentsSeen(n) {
+    const last = Math.max(0, ...(n.comments || []).map((c) => c.at));
+    if (!last) return;
+    const seen = seenComments();
+    seen[n.id] = last;
+    try {
+      localStorage.setItem(SEEN_COMMENT_KEY, JSON.stringify(seen));
+    } catch (e) {
+      // 覚えられなくても、次に開いたときにもう一度「新しい」と出るだけ
+    }
+    renderBadge();
+  }
+  const newCommentTotal = () => (items || []).reduce((sum, n) => sum + newComments(n).length, 0);
+
   const openThreads = new Set(); // コメント欄を開いているお知らせ（一覧を出し直しても開いたまま）
   function commentBox(n) {
     const comments = n.comments || [];
@@ -301,17 +329,31 @@
     wrap.className = 'notice-thread';
     const toggle = document.createElement('button');
     toggle.type = 'button';
-    toggle.className = 'notice-thread-toggle';
     const open = openThreads.has(n.id);
-    toggle.textContent = comments.length ? `💬 コメント ${comments.length}件${open ? '' : 'を見る'}` : '💬 コメントする';
+    const fresh = newComments(n).length;
+    // コメントがあれば、太く・朱色の札にして目立たせる。まだ見ていないコメントがあれば、朱で塗りつぶす
+    toggle.className = 'notice-thread-toggle' + (comments.length ? ' has-comments' : '') + (fresh && !open ? ' has-new' : '');
+    toggle.textContent = comments.length
+      ? `💬 コメント ${comments.length}件${fresh && !open ? `（新しい${fresh}件）` : ''}${open ? '' : 'を見る'}`
+      : '💬 コメントする';
     toggle.setAttribute('aria-expanded', String(open));
     wrap.appendChild(toggle);
     toggle.addEventListener('click', () => {
       if (openThreads.has(n.id)) openThreads.delete(n.id);
-      else openThreads.add(n.id);
+      else {
+        openThreads.add(n.id);
+        markCommentsSeen(n);
+      }
+      const card = wrap.closest('.notice-item');
+      if (card) {
+        card.classList.remove('has-new-comment');
+        const tag = card.querySelector('.notice-new-comment');
+        if (tag) tag.remove();
+      }
       wrap.replaceWith(commentBox(n));
     });
     if (!open) return wrap;
+    if (fresh) markCommentsSeen(n); // 開いたままの欄に新しいコメントが来たときも、見たことにする
 
     const mine = mineCommentIds();
     const list = document.createElement('div');
@@ -462,7 +504,7 @@
 
   // 上の「お知らせ」ボタンの赤い印と、ホーム画面のアイコンの数字
   function renderBadge() {
-    const count = unreadIds().length;
+    const count = unreadIds().length + newCommentTotal(); // まだ見ていないコメントも数える
     $('noticeDot').hidden = count === 0;
     $('openNotice').classList.toggle('has-new', count > 0); // 読んでいないお知らせがあると、ベルが揺れる
     $('noticeDot').textContent = count > 9 ? '9+' : String(count || '');
@@ -519,6 +561,14 @@
         const tag = document.createElement('span');
         tag.className = 'notice-new';
         tag.textContent = n.edited ? '更新' : '新着';
+        head.appendChild(tag);
+      }
+      const freshComments = openThreads.has(n.id) ? 0 : newComments(n).length;
+      if (freshComments) {
+        card.classList.add('has-new-comment');
+        const tag = document.createElement('span');
+        tag.className = 'notice-new-comment';
+        tag.textContent = `💬 新しいコメント ${freshComments}`;
         head.appendChild(tag);
       }
       card.appendChild(head);
@@ -706,9 +756,10 @@
   async function registerPush() {
     const token = await fcmToken();
     if (!token) throw new Error('token');
-    const res = await post({ action: 'push-register', token, reader: readerId(), name: settings.noticeName || (isOwner() ? CONTACT_NAME : '') });
+    // 持ち主の端末だと伝える（どの端末で書いたお知らせのコメントも、持ち主の端末に通知が届くように）
+    const res = await post({ action: 'push-register', token, reader: readerId(), name: settings.noticeName || (isOwner() ? CONTACT_NAME : ''), ownerKey: isOwner() ? ownerKey() : undefined });
     if (!res.ok) throw new Error('register');
-    localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, at: Date.now() }));
+    localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, at: Date.now(), owner: isOwner() }));
   }
 
   $('noticePushOn').addEventListener('click', async () => {
@@ -736,7 +787,8 @@
     } catch (e) {
       saved = null;
     }
-    if (saved && Date.now() - saved.at < 86400000) return;
+    // 持ち主の端末なのに、まだ持ち主として登録していないときは、すぐに登録し直す
+    if (saved && Date.now() - saved.at < 86400000 && !!saved.owner === isOwner()) return;
     try {
       await registerPush();
     } catch (e) {

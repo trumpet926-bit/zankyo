@@ -2278,3 +2278,15 @@ button.notice-file:active { background: var(--panel); }
   .zk-layer-inner:has(.zk-put-card) { grid-template-columns: minmax(0, 1fr); }
   .zk-put-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
 }
+
+/* お知らせ：コメントが付いていることを、ぱっと見て分かるように（2026-12-05） */
+.notice-thread-toggle.has-comments {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #FDECE6;
+  color: #C8401F;
+  font-weight: 500;
+}
+.notice-thread-toggle.has-new { background: var(--ts-red); color: #FBF6EA; }
+.notice-new-comment { padding: 1px 9px; border-radius: 999px; background: #FDECE6; color: #C8401F; font-size: 11px; font-weight: 500; }
+.notice-item.has-new-comment { border-color: var(--ts-red); box-shadow: inset 0 0 0 1px var(--ts-red); }
