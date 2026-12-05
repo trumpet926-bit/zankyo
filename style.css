@@ -2227,3 +2227,54 @@ button.notice-file:active { background: var(--panel); }
 .zk-put-status:empty { display: none; }
 .zk-put-pc { margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--panel); font-size: 13px; color: var(--muted); line-height: 1.7; }
 .zk-put-pc b { color: var(--text); font-weight: 500; }
+
+/* ================================================================
+   タブレットの横長（2026-12-05）。スマホと縦長の見た目はそのまま
+   ================================================================ */
+.zk-album-media, .zk-album-side, .zk-put-col { display: grid; gap: 14px; align-content: start; }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  /* 下のメニューを左に縦に並べ、縦の高さをカードのために使う */
+  .tab-bar {
+    top: 0; bottom: 0; left: 0; right: auto;
+    width: 104px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    padding: 84px 0 calc(12px + env(safe-area-inset-bottom));
+    border-top: 0;
+    border-right: 1px solid var(--border);
+  }
+  .tab-bar::after { display: none; }
+  .tab { flex: 0 0 auto; padding: 10px 4px; font-size: 12px; }
+  main { padding-left: calc(104px + 32px); padding-right: 32px; padding-bottom: 48px; max-width: none; }
+  main > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
+  main > .notice-intro, main > .install-banner { max-width: 720px; }
+  .xmas-santa { bottom: calc(-20px + env(safe-area-inset-bottom)); margin-left: 104px; } /* 下のメニューがないので、画面の下から頭だけのぞかせる */
+  main { padding-bottom: 96px; }
+
+  /* お知らせ：幅を広げて、お知らせを2列に（長いものも途中で切れない） */
+  .notice-inner { max-width: 1120px; padding-left: 32px; padding-right: 32px; }
+  .notice-tabs { max-width: 520px; width: 100%; justify-self: center; margin-right: 0; }
+  .notice-page > .notice-card, .notice-owner-bar, .notice-foot { max-width: 760px; width: 100%; justify-self: center; }
+  .notice-list { display: block; column-count: 2; column-gap: 18px; }
+  .notice-list > * { break-inside: avoid; margin-bottom: 18px; }
+  .notice-contact-card { max-width: 560px; width: 100%; justify-self: center; }
+
+  /* 残響のページ：幅を広げて、アルバムは4列、動画は2列 */
+  .zk-inner { max-width: 1080px; }
+  .zk-albums { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .zk-videos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 24px; }
+  .zk-shared { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+
+  /* アルバムを開いたところ：左に大きな写真、右にひとことと録音 */
+  .zk-layer-inner { max-width: 1160px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 28px; padding-left: 32px; padding-right: 32px; }
+  .zk-layer-inner > .zk-back, .zk-layer-inner > .zk-album-title, .zk-layer-inner > .zk-put-pc { grid-column: 1 / -1; }
+  .zk-album-media { position: sticky; top: 16px; }
+  .zk-album-media:has(.zk-carousel[hidden]) { display: none; }
+  .zk-album-media:has(.zk-carousel[hidden]) + .zk-album-side { grid-column: 1 / -1; max-width: 720px; }
+
+  /* 置き口：左に「どこに置く？」、右に選んだファイル */
+  .zk-layer-inner:has(.zk-put-card) { grid-template-columns: minmax(0, 1fr); }
+  .zk-put-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+}

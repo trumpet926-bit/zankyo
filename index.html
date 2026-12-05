@@ -837,8 +837,11 @@
     <div class="zk-layer-inner">
       <button class="zk-back" id="zkAlbumBack">‹ アルバムの一覧</button>
       <h2 class="zk-album-title" id="zkAlbumTitle"></h2>
-      <div class="zk-carousel" id="zkAlbumPhotos"></div>
-      <div class="zk-dots" id="zkAlbumDots"></div>
+      <div class="zk-album-media">
+        <div class="zk-carousel" id="zkAlbumPhotos"></div>
+        <div class="zk-dots" id="zkAlbumDots"></div>
+      </div>
+      <div class="zk-album-side">
       <p class="zk-album-comment" id="zkAlbumComment"></p>
       <div class="zk-tracks" id="zkAlbumTracks"></div>
       <div class="zk-album-owner" id="zkAlbumOwner" hidden>
@@ -853,6 +856,7 @@
           </div>
         </form>
         <button class="zk-shared-remove" id="zkAlbumDelete">アルバムを消す</button>
+      </div>
       </div>
     </div>
   </div>
@@ -875,14 +879,18 @@
       <button class="zk-back" id="zkPutClose">‹ もどる</button>
       <h2 class="zk-album-title">音源と写真を置く</h2>
       <div class="zk-put-card">
+        <div class="zk-put-col">
         <p class="zk-put-label">どこに置く？</p>
         <div class="zk-put-target" id="zkPutTarget"></div>
         <div id="zkPutNew" hidden><input type="text" id="zkPutNewTitle" class="zk-put-new" maxlength="40" placeholder="新しいアルバムの題名（例：2009 定期演奏会）"></div>
+        </div>
+        <div class="zk-put-col">
         <button class="zk-put-btn zk-put-pick" id="zkPutPick">ファイルを選ぶ（音源・写真）</button>
         <input type="file" id="zkPutInput" accept="audio/*,image/*,.mp3,.m4a,.wav" multiple hidden>
         <div class="zk-put-list" id="zkPutList"></div>
         <button class="zk-put-btn zk-put-send" id="zkPutSend" disabled>置く</button>
         <p class="zk-put-status" id="zkPutStatus"></p>
+        </div>
       </div>
       <p class="zk-put-pc"><b>パソコンからは</b>、Google ドライブの「残響 聞いてほしい録音」フォルダの中にフォルダを作ってファイルを入れるだけで、そのフォルダがアルバムになります。写真の大きさはそのままです。</p>
     </div>
