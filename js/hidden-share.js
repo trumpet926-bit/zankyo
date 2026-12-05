@@ -133,26 +133,89 @@ function startHiddenShare(item, rec) {
 // ---------- 残響のページ ----------
 let shareData = { items: [], albums: [] };
 
+// 一覧は Google ドライブから取るので数秒かかる。すぐ開けるよう、
+// ・前回の一覧を端末に覚えておき、開いた瞬間はそれを出す（そのあと裏で新しい一覧に差し替える）
+// ・ロゴをたたき始めた時点で、一覧を取りに行き始める
+const SHARE_LIST_KEY = 'practice-app-share-list';
+let shareListRequest = null;
+
+function fetchShareList() {
+  if (!shareListRequest) {
+    shareListRequest = (async () => {
+      const res = await fetch(`${SHARE_DRIVE_URL}?action=share-list`);
+      const result = await res.json();
+      if (!result.ok) throw new Error(result.error);
+      const data = { items: result.items || [], albums: result.albums || [] };
+      try {
+        localStorage.setItem(SHARE_LIST_KEY, JSON.stringify(data));
+      } catch (e) {
+        // 覚えられなくても、次に開くときに少し待つだけ
+      }
+      return data;
+    })();
+    // 取りに行った結果は少しの間だけ使い回す（たたいている途中と、開いたときで二重に取らない）
+    shareListRequest.then(() => setTimeout(() => { shareListRequest = null; }, 20000), () => { shareListRequest = null; });
+  }
+  return shareListRequest;
+}
+
+function cachedShareList() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SHARE_LIST_KEY) || 'null');
+    return data && Array.isArray(data.albums) ? data : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// ロゴを2回たたいたら、取りに行き始める（5回たたき終わるころには届いていることが多い）
+(function () {
+  let taps = [];
+  const logo = document.querySelector('.brand-logo');
+  if (!logo) return;
+  logo.addEventListener('click', () => {
+    const now = Date.now();
+    taps = taps.filter((t) => now - t < 3000).concat(now);
+    if (taps.length >= 2) fetchShareList().catch(() => {});
+  });
+})();
+
+function showShareSkeleton() {
+  $('zkAlbumSection').hidden = false;
+  // 中身が届くまで、アルバムの形の空の枠を出しておく（届いたときに画面がずれないように）
+  $('zkAlbums').innerHTML = '<span class="zk-album" style="aspect-ratio:4/4.2;background:var(--panel);cursor:default"></span>'.repeat(2);
+  $('zkShared').innerHTML = '<p class="zk-shared-note">読み込んでいます…</p>';
+}
+
 async function renderSharedRecordings() {
   const owner = !!ownerKey();
   $('zkPut').hidden = !owner;
-  $('zkAlbumSection').hidden = !owner;
   $('zkSharedSection').hidden = false;
-  $('zkShared').innerHTML = '<p class="zk-shared-note">読み込んでいます…</p>';
+  const cached = cachedShareList();
+  if (cached) {
+    shareData = cached;
+    renderAlbums();
+    renderLoose();
+  } else {
+    showShareSkeleton();
+  }
   try {
-    const res = await fetch(`${SHARE_DRIVE_URL}?action=share-list`);
-    const result = await res.json();
-    if (!result.ok) throw new Error(result.error);
-    shareData = { items: result.items || [], albums: result.albums || [] };
+    const fresh = await fetchShareList();
+    if ($('zankyoView').hidden) return; // 待っている間に閉じた
+    const changed = JSON.stringify(fresh) !== JSON.stringify(shareData);
+    shareData = fresh;
+    if (changed || !cached) {
+      renderAlbums();
+      // 再生中の録音を止めないよう、今日の練習は中身が変わったときだけ描き直す
+      if (!document.querySelector('#zkShared audio') || changed) renderLoose();
+    }
   } catch (e) {
+    if (cached) return; // 覚えていた一覧のまま
     $('zkShared').innerHTML = '';
     $('zkSharedSection').hidden = true;
     $('zkAlbumSection').hidden = !owner;
     $('zkAlbums').innerHTML = owner ? '<p class="zk-shared-note">読み込めませんでした。</p>' : '';
-    return;
   }
-  renderAlbums();
-  renderLoose();
 }
 
 // 思い出のアルバムの一覧（表紙・題名・中身の数）
@@ -564,6 +627,7 @@ async function sendPut() {
   }
   $('zkPutStatus').textContent = ok === todo.length ? `${ok}件を置きました。` : `${ok}件を置きました。置けなかったものは、もう一度「置く」を押すと送り直します。`;
   send.disabled = ok === todo.length;
+  shareListRequest = null; // 置いたばかりのものが入った、新しい一覧を取り直す
   await renderSharedRecordings();
   if (ok === todo.length) {
     setTimeout(() => {
