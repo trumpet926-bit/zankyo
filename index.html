@@ -813,6 +813,11 @@
         <p class="zk-eyebrow">ENSEMBLE REVERBERATION</p>
         <p class="zk-lead">香川大学吹奏楽団の OB で結成した<br>アンサンブルです。</p>
       </header>
+      <section id="zkAlbumSection" hidden>
+        <h2 class="zk-heading">思い出のアルバム</h2>
+        <div class="zk-put-row"><button class="zk-put-btn" id="zkPut" hidden>＋ 音源や写真を置く</button></div>
+        <div class="zk-albums" id="zkAlbums"></div>
+      </section>
       <h2 class="zk-heading">これまでの演奏</h2>
       <div class="zk-videos" id="zkVideos"></div>
       <section id="zkSharedSection" hidden>
@@ -824,6 +829,62 @@
         <button class="zk-watch-btn" id="watchPaste">時計の番号を貼り付けて登録</button>
         <p class="zk-watch-note" id="watchPasteNote"></p>
       </div>
+    </div>
+  </div>
+
+  <!-- 思い出のアルバムを開いたところ -->
+  <div class="zk-layer" id="zkAlbumView" hidden>
+    <div class="zk-layer-inner">
+      <button class="zk-back" id="zkAlbumBack">‹ アルバムの一覧</button>
+      <h2 class="zk-album-title" id="zkAlbumTitle"></h2>
+      <div class="zk-carousel" id="zkAlbumPhotos"></div>
+      <div class="zk-dots" id="zkAlbumDots"></div>
+      <p class="zk-album-comment" id="zkAlbumComment"></p>
+      <div class="zk-tracks" id="zkAlbumTracks"></div>
+      <div class="zk-album-owner" id="zkAlbumOwner" hidden>
+        <button class="zk-put-btn" id="zkAlbumAdd">＋ このアルバムに置く</button>
+        <button class="zk-plain-btn" id="zkAlbumEditOpen">題名とひとことを直す</button>
+        <form class="zk-album-edit" id="zkAlbumEdit" hidden>
+          <input type="text" id="zkAlbumEditTitle" maxlength="40" placeholder="題名（例：2009 定期演奏会）">
+          <textarea id="zkAlbumEditComment" maxlength="500" rows="4" placeholder="ひとこと（思い出など）"></textarea>
+          <div class="zk-row">
+            <button class="zk-plain-btn" type="button" id="zkAlbumEditCancel">やめる</button>
+            <button class="zk-put-btn" type="submit">直す</button>
+          </div>
+        </form>
+        <button class="zk-shared-remove" id="zkAlbumDelete">アルバムを消す</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 写真を画面いっぱいで見る -->
+  <div class="zk-viewer" id="zkViewer" hidden>
+    <button class="zk-close" id="zkViewerClose" aria-label="閉じる">×</button>
+    <img id="zkViewerImg" alt="">
+    <div class="zk-viewer-bar">
+      <button class="zk-viewer-nav" id="zkViewerPrev" aria-label="前の写真">‹</button>
+      <div><p id="zkViewerCaption"></p><small id="zkViewerCount"></small></div>
+      <button class="zk-viewer-nav" id="zkViewerNext" aria-label="次の写真">›</button>
+    </div>
+    <button class="zk-shared-remove zk-viewer-remove" id="zkViewerRemove" hidden>この写真を外す</button>
+  </div>
+
+  <!-- 置き口（持ち主だけ） -->
+  <div class="zk-layer" id="zkPutView" hidden>
+    <div class="zk-layer-inner">
+      <button class="zk-back" id="zkPutClose">‹ もどる</button>
+      <h2 class="zk-album-title">音源と写真を置く</h2>
+      <div class="zk-put-card">
+        <p class="zk-put-label">どこに置く？</p>
+        <div class="zk-put-target" id="zkPutTarget"></div>
+        <div id="zkPutNew" hidden><input type="text" id="zkPutNewTitle" class="zk-put-new" maxlength="40" placeholder="新しいアルバムの題名（例：2009 定期演奏会）"></div>
+        <button class="zk-put-btn zk-put-pick" id="zkPutPick">ファイルを選ぶ（音源・写真）</button>
+        <input type="file" id="zkPutInput" accept="audio/*,image/*,.mp3,.m4a,.wav" multiple hidden>
+        <div class="zk-put-list" id="zkPutList"></div>
+        <button class="zk-put-btn zk-put-send" id="zkPutSend" disabled>置く</button>
+        <p class="zk-put-status" id="zkPutStatus"></p>
+      </div>
+      <p class="zk-put-pc"><b>パソコンからは</b>、Google ドライブの「残響 聞いてほしい録音」フォルダの中にフォルダを作ってファイルを入れるだけで、そのフォルダがアルバムになります。写真の大きさはそのままです。</p>
     </div>
   </div>
 
