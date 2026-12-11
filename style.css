@@ -2140,6 +2140,8 @@ button.notice-file:active { background: var(--panel); }
 .notice-comment { padding: 10px 14px; border-radius: 16px; background: var(--surface); }
 .notice-comment-head { display: flex; align-items: center; gap: 8px; }
 .notice-comment-body { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; font-size: 15px; }
+.notice-link { color: #1a6fd1; text-decoration: underline; word-break: break-all; }
+@media (prefers-color-scheme: dark) { .notice-link { color: #7fb4ff; } }
 .notice-comment-del { margin-left: auto; padding: 4px 8px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
 .notice-comment-form { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
 .notice-comment-form textarea { flex: 1; min-width: 0; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); color: var(--text); font: inherit; font-size: 16px; line-height: 1.5; resize: none; }

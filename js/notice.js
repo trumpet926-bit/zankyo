@@ -373,7 +373,7 @@
       if (isOwner() || mine.has(c.id)) head.appendChild(commentDelete(n, c));
       const body = document.createElement('p');
       body.className = 'notice-comment-body';
-      body.textContent = c.body;
+      fillWithLinks(body, c.body);
       item.append(head, body);
       list.appendChild(item);
     });
@@ -529,6 +529,29 @@
   }
 
   // ---------- 画面 ----------
+  // 文章の中の https://… を押せるリンクにして入れる（文字はそのまま。HTML としては読まない）
+  function fillWithLinks(el, text) {
+    el.textContent = '';
+    const re = /https?:\/\/[^\s<>"「」『』（）、。]+/g;
+    let last = 0;
+    let m;
+    while ((m = re.exec(text))) {
+      const url = m[0].replace(/[).,!?:;'\]]+$/, '');
+      if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+      const a = document.createElement('a');
+      a.href = url;
+      a.textContent = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.className = 'notice-link';
+      a.addEventListener('click', (e) => e.stopPropagation());
+      el.appendChild(a);
+      last = m.index + url.length;
+      re.lastIndex = last;
+    }
+    if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  }
+
   function formatDate(ms) {
     const d = new Date(ms);
     const days = '日月火水木金土';
@@ -581,7 +604,7 @@
       if (n.body) {
         const p = document.createElement('p');
         p.className = 'notice-item-body';
-        p.textContent = n.body;
+        fillWithLinks(p, n.body);
         card.appendChild(p);
       }
       if (n.files && n.files.length) card.appendChild(filesList(n.files));
