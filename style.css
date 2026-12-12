@@ -2071,6 +2071,12 @@ html.theme-xmas .tool-section::before {
   box-shadow: inset 0 0 0 2px var(--ts-yellow);
 }
 .notice-intro[hidden] { display: none; }
+.notice-nudge { box-shadow: inset 0 0 0 2px var(--ts-red); }
+.notice-nudge[hidden] { display: none; }
+.notice-nudge .notice-intro-open[hidden] { display: none; }
+.notice-status { margin: 4px 0; font-size: 13px; line-height: 1.6; }
+.notice-status b { font-weight: 500; }
+.notice-status.warn b { color: var(--ts-red); }
 .notice-intro-bell { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--ts-yellow); }
 .notice-intro-bell svg { width: 26px; height: 26px; fill: none; stroke: var(--text); stroke-width: 1.7; stroke-linejoin: round; }
 .notice-intro-text b { display: block; font-size: 16px; font-weight: 500; }

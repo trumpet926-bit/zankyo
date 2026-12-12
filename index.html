@@ -92,6 +92,17 @@
       </div>
       <button class="ens-btn gold notice-intro-open" id="noticeIntroOpen">見てみる</button>
     </div>
+    <!-- 通知がオフの人への案内（残響の連絡はこのアプリだけなので、オンにするまで毎回出す） -->
+    <div class="notice-intro notice-nudge" id="noticeNudge" hidden>
+      <span class="notice-intro-bell" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
+      </span>
+      <div class="notice-intro-text">
+        <b>通知がオフになっています</b>
+        <span id="noticeNudgeText"></span>
+      </div>
+      <button class="ens-btn gold notice-intro-open" id="noticeNudgeOn">通知をオンにする</button>
+    </div>
     <!-- ホーム画面に追加する案内（必要なときだけ表示） -->
     <div class="install-banner" id="installBanner" hidden>
       <button class="install-close" id="installClose" aria-label="閉じる">×</button>

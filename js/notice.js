@@ -485,6 +485,50 @@
   // 前に読んでから5分たったか（サーバー側も一覧をとっておくので、読み直しは軽い）
   const listOld = () => !loadedAt || Date.now() - loadedAt > LIST_FRESH;
 
+  // 持ち主だけ：通知の届き方。「届く人」と「届いていない人」（読んだことはあるのに、通知を受け取る端末がない人）
+  async function renderPushStatus() {
+    let r;
+    try {
+      r = await post({ action: 'push-status', ownerKey: ownerKey() });
+    } catch (e) {
+      return;
+    }
+    if (!r || !r.ok) return; // 受け取り口がまだ古い版のときは、台数だけ出す
+    const box = $('noticeDevices');
+    box.textContent = '';
+    const on = {};
+    const onNames = [];
+    const trouble = [];
+    r.devices.forEach((d) => {
+      const name = d.name || '（名前なし）';
+      on[d.name] = true;
+      onNames.push(name);
+      // 最後に送ったときに届かなかった端末
+      if (d.lastError) trouble.push(`${name}（${d.lastError}）`);
+    });
+    const off = Object.keys(r.members || {})
+      .filter((name) => !on[name])
+      .sort((a, b) => r.members[b] - r.members[a]);
+    const line = (cls, label, names) => {
+      const p = document.createElement('p');
+      p.className = `notice-status ${cls}`;
+      const b = document.createElement('b');
+      b.textContent = label;
+      p.append(b, names.length ? names.join('、') : 'なし');
+      box.appendChild(p);
+    };
+    line('ok', `通知が届く端末（${onNames.length}台）：`, onNames);
+    line(off.length ? 'warn' : 'ok', `通知が届いていない人（${off.length}人）：`, off);
+    if (trouble.length) line('warn', '前回、通知が届かなかった端末：', trouble);
+    if (off.length) {
+      const p = document.createElement('p');
+      p.className = 'note small-note';
+      p.textContent = '届いていない人は、残響を開くと画面の上に「通知をオンにする」が出ます。iPhone の人は、ホーム画面に追加してから開いてもらってください。';
+      box.appendChild(p);
+    }
+    box.hidden = false;
+  }
+
   // アプリを閉じているあいだに通知が届いていたら（sw.js が印を残す）、読み直す
   async function pushArrived() {
     try {
@@ -791,20 +835,59 @@
     localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, at: Date.now(), owner: isOwner() }));
   }
 
+  // 通知をオンにする（お知らせの画面のボタンと、画面の上の「通知をオンにする」の両方から）
+  async function enablePush() {
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') await registerPush();
+    usage.track('push');
+    renderPush();
+    renderNudge();
+  }
+
   $('noticePushOn').addEventListener('click', async () => {
     const button = $('noticePushOn');
     button.disabled = true;
     try {
-      const permission = await Notification.requestPermission();
-      if (permission === 'granted') await registerPush();
+      await enablePush();
     } catch (e) {
       $('noticePushText').textContent = '通知の登録ができませんでした。電波のよいところで、もう一度お試しください。';
-      button.disabled = false;
-      return;
     }
     button.disabled = false;
-    usage.track('push');
-    renderPush();
+  });
+
+  // 残響の連絡はこのアプリだけなので、通知がオフの人には、開くたびに画面の上で知らせる
+  function pushOff() {
+    if (!NOTICE_VAPID_KEY) return '';
+    if (!pushSupported()) return isIos() && !isStandalone() ? 'ios' : '';
+    if (Notification.permission === 'denied') return 'denied';
+    if (Notification.permission === 'granted') return '';
+    return 'off';
+  }
+  function renderNudge() {
+    const state = pushOff();
+    const show = !!state && $('noticeIntro').hidden;
+    $('noticeNudge').hidden = !show;
+    if (!show) return;
+    $('noticeNudgeText').textContent = state === 'ios'
+      ? '残響からの連絡（お知らせ・コメント）は通知で届きます。iPhone は、このアプリをホーム画面に追加して、そこから開くと通知を受け取れます。'
+      : state === 'denied'
+        ? '残響からの連絡（お知らせ・コメント）が通知で届きません。端末の設定で、このアプリ（またはブラウザ）の通知を「許可」にしてください。'
+        : '残響からの連絡（お知らせ・コメント）は通知で届きます。オンにしないと、新しい連絡に気づけません。';
+    $('noticeNudgeOn').hidden = state !== 'off';
+  }
+  $('noticeNudgeOn').addEventListener('click', async () => {
+    if (!settings.noticeName) {
+      openNotice(); // 先にお名前を入れてもらう（だれに届くかわかるように）
+      return;
+    }
+    const button = $('noticeNudgeOn');
+    button.disabled = true;
+    try {
+      await enablePush();
+    } catch (e) {
+      $('noticeNudgeText').textContent = '通知の登録ができませんでした。電波のよいところで、もう一度押してください。';
+    }
+    button.disabled = false;
   });
 
   // 通知の宛先は時々変わるので、許可済みの端末は1日に1回だけ確かめ直す
@@ -874,6 +957,7 @@
       } catch (e) {
         // 読んだ人の一覧は、次に開いたときに
       }
+      renderPushStatus();
     }
     await markRead();
     return !loadFailed;
@@ -907,6 +991,7 @@
     $('noticeView').hidden = true;
     document.body.style.overflow = '';
     renderList();
+    renderNudge();
   }
 
   // 新しくできた機能なので、一度お知らせを開くまで、画面の上に案内を出す
@@ -1333,7 +1418,12 @@
 
   setTimeout(() => refreshBadge(), 1500); // とっておいた一覧で数え、5分以上前のものなら読み直して数え直す
   setTimeout(refreshPushToken, 4000);
+  renderNudge();
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') refreshBadge();
+    if (document.visibilityState === 'visible') {
+      refreshBadge();
+      renderNudge(); // 端末の設定で通知を許可して戻ってきたとき
+      refreshPushToken();
+    }
   });
 })();
