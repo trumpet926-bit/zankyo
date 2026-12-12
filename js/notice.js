@@ -1,8 +1,9 @@
 // お知らせ（名前を入れた人ならだれでも書けて、全員に届く）・既読・スマホへの通知・持ち主への連絡（SMS）
 // お知らせと既読は、持ち主の Google ドライブの受け取り口（Apps Script、hidden-share.js の SHARE_DRIVE_URL）にためる
 // 通知は Firebase Cloud Messaging。受け取った通知は sw.js が画面に出す
-// 一覧は端末に1か月とっておき、毎回は読みに行かない。新しいお知らせの通知が来たとき・自分が書いたとき・
-// 「新しいお知らせを確かめる」を押したとき・1か月たったときだけ読み直す
+// 一覧は端末に1か月とっておき、開いたらまずそれをすぐ出す。そのうえで、前に読んでから5分たっていれば
+// うしろでこっそり読み直す（通知が届かなかったコメントもすぐ反映される）。通知が来たとき・自分が書いたとき・
+// 「新しいお知らせを確かめる」を押したときは、すぐ読み直す
 
 (function () {
   const NOTICE_URL = SHARE_DRIVE_URL;
@@ -16,7 +17,8 @@
   const INTRO_KEY = 'practice-app-notice-intro'; // 「お知らせができました」の案内を見終わったか
   const LIST_KEY = 'practice-app-notice-list'; // とっておいた一覧 { items, at }
   const MINE_KEY = 'practice-app-notice-mine'; // 自分が書いたお知らせの id（消せるように）
-  const LIST_KEEP = 30 * 86400000; // 1か月
+  const LIST_KEEP = 30 * 86400000; // 1か月（電波がないときは、この間とっておいた一覧を出す）
+  const LIST_FRESH = 5 * 60000; // 5分：これより前に読んだ一覧なら、開いたときにうしろで読み直す
   const MINE_COMMENT_KEY = 'practice-app-notice-mine-comments'; // 自分が書いたコメントの id（消せるように）
   const SEEN_COMMENT_KEY = 'practice-app-notice-seen-comments'; // お知らせごとに、見たコメントのいちばん新しい時刻
   const FILE_MAX = 10 * 1024 * 1024; // 添付は1つ10MBまで
@@ -480,6 +482,9 @@
     return items;
   }
 
+  // 前に読んでから5分たったか（サーバー側も一覧をとっておくので、読み直しは軽い）
+  const listOld = () => !loadedAt || Date.now() - loadedAt > LIST_FRESH;
+
   // アプリを閉じているあいだに通知が届いていたら（sw.js が印を残す）、読み直す
   async function pushArrived() {
     try {
@@ -521,7 +526,8 @@
 
   async function refreshBadge(force = false) {
     try {
-      await loadList(force || (await pushArrived()));
+      const arrived = await pushArrived();
+      await loadList(force || arrived || listOld());
       renderBadge();
     } catch (e) {
       // つながらないときは、次の機会に
@@ -836,7 +842,8 @@
 
   // 一覧を出す。とっておいた一覧があればすぐ出し、読みに行くのは必要なときだけ
   async function showList(force) {
-    force = force || (await pushArrived());
+    const arrived = await pushArrived();
+    force = force || arrived || listOld();
     const cached = loadedAt && Date.now() - loadedAt < LIST_KEEP;
     let loadFailed = false;
     if (cached) renderList();
@@ -1324,7 +1331,7 @@
     });
   }
 
-  setTimeout(() => refreshBadge(), 1500); // とっておいた一覧で数える（通知が届いていたときと、1か月たったときだけ読み直す）
+  setTimeout(() => refreshBadge(), 1500); // とっておいた一覧で数え、5分以上前のものなら読み直して数え直す
   setTimeout(refreshPushToken, 4000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refreshBadge();
