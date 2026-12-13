@@ -471,3 +471,9 @@ table.cl-kv { width: 100%; border-collapse: collapse; margin-top: 10px; font-siz
 /* ロゴ：丸いはんこの形をやめて、書の「残響」の字をそのまま（2026-12-13 タカシさん） */
 .app-header .brand-logo { width: auto; height: 50px; padding: 0; border-radius: 0; background: none !important; box-shadow: none; }
 .zk-view .zk-logo { width: 190px; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* 上の帯は、ロゴとメトロノームだけ。「紹介」はホームのいちばん下へ。メトロノームはいつも右はし */
+.app-header #openShare { display: none; }
+.app-header .mini-metro { margin-left: auto; }
+.cl-share-app { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+.cl-share-app .cl-ask-ic { background: var(--cl-teal-soft); }

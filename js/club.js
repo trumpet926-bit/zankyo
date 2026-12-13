@@ -304,6 +304,8 @@
     html += shown.length ? shown.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">まだ投稿はありません。練習や打ち上げの写真をどうぞ</div>';
     if (posts.length > shown.length) html += `<button class="cl-btn o wide" data-act="more-posts">もっと見る</button>`;
     html += `</div></div>`;
+    // アプリを人に紹介する（QRコードの画面。前は上の帯にあった）
+    html += `<button class="cl-card cl-share-app" data-act="share-app"><span class="cl-ask-ic">📱</span><span class="cl-ask-tx">このアプリを人に紹介する<small>QRコードを見せて、スマホに入れてもらえます</small></span><span class="cl-go">›</span></button>`;
     root.innerHTML = html;
     loadThumbs(root);
   }
@@ -1406,6 +1408,11 @@
       case 'rec-del': {
         const r = e.recs.find((x) => x.id === actEl.closest('[data-rec]').dataset.rec);
         confirmSheet(`「${r.title}」を外しますか？`, '外す', () => act({ type: 'rec-delete', eventId: e.id, id: r.id }, '外しました'));
+        break;
+      }
+      case 'share-app': {
+        const b = $('openShare');
+        if (b) b.click();
         break;
       }
       case 'open-notice': {
