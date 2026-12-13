@@ -285,6 +285,23 @@ var ClubCore = (function () {
       return { ok: true, id: e.id, notify: { title: '新しいイベント：' + title, body: '出る／出ないを答えてください' + (e.date ? '（本番 ' + e.date + '）' : '') } };
     }
 
+    // お知らせに「どのイベントの話か」の札を付ける（eventId が空なら外す）
+    if (type === 'notice-tag') {
+      var nid = str(op.noticeId, 40);
+      if (!nid) return fail('gone');
+      Object.keys(state.events).forEach(function (k) {
+        var ev2 = state.events[k];
+        if (ev2.notices) toggleIn(ev2.notices, nid, false);
+      });
+      if (op.eventId) {
+        var te = state.events[op.eventId];
+        if (!te) return fail('gone');
+        if (!te.notices) te.notices = [];
+        te.notices.push(nid);
+      }
+      return { ok: true };
+    }
+
     var E = state.events[op.eventId];
     if (!E) return fail('gone');
     var canManage = owner || E.by === me;

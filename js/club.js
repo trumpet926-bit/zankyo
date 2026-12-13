@@ -550,6 +550,7 @@
     const sections = past
       ? [['album', 'アルバム'], ['program', '曲目・譜割'], ['money', '会計係'], ['attend', '出た人']]
       : [['attend', '出欠'], ['cands', '曲えらび'], ['polls', '日程'], ['program', '曲目・譜割'], ['money', '会計係'], ['album', 'アルバム']];
+    if ((e.notices || []).length) sections.splice(past ? 1 : 0, 0, ['notices', 'お知らせ']);
     html += `<nav class="cl-subtabs">${sections.map(([k, l]) => `<a data-jump="${k}">${l}</a>`).join('')}</nav>`;
     html += '<div class="cl-ev-grid">';
     sections.forEach(([k]) => {
@@ -559,6 +560,7 @@
       if (k === 'program') html += programSection(e, past);
       if (k === 'money') html += moneySection(e, past);
       if (k === 'album') html += albumSection(e, past);
+      if (k === 'notices') html += noticesSection(e);
     });
     html += '</div>';
     root.innerHTML = html;
@@ -601,6 +603,19 @@
 
   function sec(key, title, body, extra) {
     return `<section class="cl-sec" data-sec="${key}"><h2 class="cl-h">${title}${extra || ''}</h2>${body}</section>`;
+  }
+
+  // このイベントの札が付いたお知らせ（一覧は notice.js がこの端末にとっておいたもの）
+  function noticesSection(e) {
+    let list = [];
+    try {
+      list = (JSON.parse(localStorage.getItem('practice-app-notice-list') || 'null') || {}).items || [];
+    } catch (err) {}
+    const mine = list.filter((n) => e.notices.includes(n.id)).sort((a, b) => b.at - a.at);
+    const body = mine.length
+      ? mine.map((n) => `<button class="cl-card cl-notice" data-act="open-notice"><span class="cl-muted">${esc(n.name || 'タカシ')} ・ ${fmtAgo(n.at)}</span><b>${esc(n.title || (n.body || '').slice(0, 40))}</b>${n.title && n.body ? `<span class="cl-notice-body">${esc(n.body.slice(0, 90))}${n.body.length > 90 ? '…' : ''}</span>` : ''}</button>`).join('')
+      : '<div class="cl-card cl-muted">お知らせを開くと、ここに出ます</div>';
+    return sec('notices', 'お知らせ', body);
   }
 
   // 出欠
@@ -1162,7 +1177,23 @@
       btn.textContent = '入れる';
     });
   }
-  window.ClubUI = { attachRecording, refresh, isMember };
+  // お知らせ（notice.js）から使う：イベントの札
+  function eventOfNotice(id) {
+    const e = Object.values(S().events).find((x) => (x.notices || []).includes(id));
+    return e ? { id: e.id, title: e.title } : null;
+  }
+  function tagChoices() {
+    return upcoming().concat(pastEvents().slice(0, 3)).map((e) => ({ id: e.id, title: e.title }));
+  }
+  async function tagNotice(noticeId, eventId) {
+    const cur = eventOfNotice(noticeId);
+    if ((cur ? cur.id : '') === (eventId || '')) return;
+    await act({ type: 'notice-tag', noticeId, eventId: eventId || '' });
+  }
+  function openEvent(id) {
+    go({ view: 'event', id });
+  }
+  window.ClubUI = { attachRecording, refresh, isMember, eventOfNotice, tagChoices, tagNotice, openEvent };
 
   // ---------- 残響のページ（ロゴを5回）：終わったイベントを年表に ----------
   window.renderZankyoTimeline = function () {
@@ -1374,6 +1405,11 @@
       case 'rec-del': {
         const r = e.recs.find((x) => x.id === actEl.closest('[data-rec]').dataset.rec);
         confirmSheet(`「${r.title}」を外しますか？`, '外す', () => act({ type: 'rec-delete', eventId: e.id, id: r.id }, '外しました'));
+        break;
+      }
+      case 'open-notice': {
+        const b = $('openNotice');
+        if (b) b.click();
         break;
       }
       case 'old-album':
