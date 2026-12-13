@@ -244,6 +244,15 @@ var ClubCore = (function () {
       delete state.posts[op.id];
       return { ok: true, trash: pd.files.map(function (x) { return x.id; }) };
     }
+    // 用が済んだ投稿を「しまう」（ホームの一覧から外す。もどせる）。本人と持ち主だけ
+    if (type === 'post-archive') {
+      var par = state.posts[op.id];
+      if (!par) return fail('gone');
+      if (!(owner || par.by === me)) return fail('perm');
+      if (op.on) par.archived = now;
+      else delete par.archived;
+      return { ok: true };
+    }
     if (type === 'post-like') {
       var pl = state.posts[op.id];
       if (!pl) return fail('gone');

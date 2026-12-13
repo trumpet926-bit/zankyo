@@ -95,7 +95,7 @@
     'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete',
     'sched-add', 'sched-edit', 'sched-delete', 'money-add', 'money-edit', 'money-delete',
     'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
-    'member-edit', 'member-delete',
+    'member-edit', 'member-delete', 'post-archive',
   ]);
   let sending = Promise.resolve();
   let pending = 0;
@@ -374,13 +374,21 @@
     if (sched.length) html += `<h2 class="cl-h">つぎの予定</h2>${sched.map((x) => schedCard(x, true)).join('')}`;
     html += `</div><div class="cl-home-side">`;
 
-    // みんなの投稿
-    const posts = Object.values(st.posts).sort((a, b) => b.at - a.at);
-    const shown = posts.slice(0, route.morePosts ? 60 : 8);
-    html += `<h2 class="cl-h">みんなの投稿</h2>`;
-    if (isMember()) html += `<button class="cl-card cl-compose" data-act="post-new"><span class="cl-compose-in">写真やひとことを投稿…</span><span class="cl-compose-cam">📷</span></button>`;
-    html += shown.length ? shown.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">まだ投稿はありません。練習や打ち上げの写真をどうぞ</div>';
-    if (posts.length > shown.length) html += `<button class="cl-btn o wide" data-act="more-posts">もっと見る</button>`;
+    // みんなの投稿（しまったものは、いちばん下の「しまった投稿」で見る）
+    const allPosts = Object.values(st.posts).sort((a, b) => b.at - a.at);
+    const archived = allPosts.filter((p) => p.archived);
+    if (route.archived) {
+      html += `<h2 class="cl-h">しまった投稿</h2><button class="cl-back" data-act="archived-close">‹ みんなの投稿にもどる</button>`;
+      html += archived.length ? archived.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">しまった投稿はありません</div>';
+    } else {
+      const posts = allPosts.filter((p) => !p.archived);
+      const shown = posts.slice(0, route.morePosts ? 60 : 8);
+      html += `<h2 class="cl-h">みんなの投稿</h2>`;
+      if (isMember()) html += `<button class="cl-card cl-compose" data-act="post-new"><span class="cl-compose-in">写真やひとことを投稿…</span><span class="cl-compose-cam">📷</span></button>`;
+      html += shown.length ? shown.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">まだ投稿はありません。練習や打ち上げの写真をどうぞ</div>';
+      if (posts.length > shown.length) html += `<button class="cl-btn o wide" data-act="more-posts">もっと見る</button>`;
+      if (archived.length) html += `<button class="cl-link cl-archived-link" data-act="archived-open">しまった投稿（${archived.length}件）</button>`;
+    }
     html += `</div></div>`;
     // 自分の登録（名前・楽器を直せる）。タカシの端末には、メンバーの一覧も
     if (isMember()) {
@@ -1435,7 +1443,19 @@
         break;
       }
       case 'comment-del': confirmSheet('このコメントを消しますか？', '消す', () => act({ type: 'post-comment-delete', id: post.id, commentId: actEl.dataset.id })); break;
-      case 'post-del': if (post) confirmSheet('この投稿を消しますか？', '消す', () => act({ type: 'post-delete', id: post.id }, '消しました')); break;
+      case 'post-del': {
+        if (!post) break;
+        const items = [
+          post.archived
+            ? { label: 'もどす（みんなの投稿に出す）', run: () => act({ type: 'post-archive', id: post.id, on: false }, 'もどしました') }
+            : { label: 'しまう（用が済んだので一覧から外す）', run: () => act({ type: 'post-archive', id: post.id, on: true }, 'しまいました。いちばん下の「しまった投稿」で見られます') },
+          { label: '消す', danger: true, run: () => confirmSheet('この投稿を消しますか？（もどせません）', '消す', () => act({ type: 'post-delete', id: post.id }, '消しました')) },
+        ];
+        menu('この投稿', items);
+        break;
+      }
+      case 'archived-open': route.archived = true; render(); { const h = document.querySelector('#clubHome .cl-home-side'); if (h) h.scrollIntoView({ block: 'start' }); } break;
+      case 'archived-close': route.archived = false; return render();
       case 'event-new': return editEvent(null);
       case 'event-edit': return editEvent(e);
       case 'tab-next': eventsTab = 'next'; return render();
