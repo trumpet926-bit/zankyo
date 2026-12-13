@@ -577,3 +577,18 @@ html.cl-shot .cl-mock { display: none; }
 .cl-me-card b { font-size: 16px; font-weight: 500; }
 .cl-me-card .cl-btn { margin-left: auto; min-height: 36px; padding: 6px 16px; }
 .cl-me-card + .cl-share-app, .cl-share-app + .cl-share-app { margin-top: 0; }
+
+/* お知らせを開いても、下のタブはいつも使える（お知らせは下のタブの上までにする） */
+body.notice-open .main-tabs { z-index: 35; }
+.notice-view { bottom: calc(66px + env(safe-area-inset-bottom)); }
+@media (min-width: 900px) and (orientation: landscape) {
+  .notice-view { bottom: 0; left: 104px; }
+}
+
+/* 明るい黄色・オレンジの縁はやめて、白いカードと細い線に（ブルーフェスの空気感） */
+.notice-intro { box-shadow: none; border: 1px solid var(--cl-line); }
+.notice-nudge { box-shadow: inset 0 0 0 1.5px var(--bf-royal); }
+.install-banner { border: 1px solid var(--cl-line); }
+.cl-register { background: #fff; border: 1.5px solid var(--bf-royal); }
+.cl-phase.y { background: #fff; border-color: var(--bf-royal); }
+.notice-view, .share-view { background: radial-gradient(circle at 100% 0, #CFE0EA 0 84px, transparent 85px), var(--bg); }

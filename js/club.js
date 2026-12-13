@@ -194,11 +194,17 @@
   }
 
   // ---------- 画面の切り替え（下のタブ） ----------
+  const noticeOpen = () => { const v = $('noticeView'); return !!(v && !v.hidden); };
   function setMode(mode, push) {
     if (mode === 'notice') {
       const b = $('openNotice');
-      if (b) b.click();
+      if (b && !noticeOpen()) b.click();
       return;
+    }
+    // お知らせを開いたまま下のタブを押したら、お知らせを閉じてその画面へ
+    if (noticeOpen()) {
+      const c = $('closeNotice');
+      if (c) c.click();
     }
     document.body.dataset.mode = mode;
     document.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
@@ -1550,9 +1556,23 @@
 
   // ---------- はじめ ----------
   function init() {
+    // お知らせが開いているあいだは、下のタブの「お知らせ」を選んだ形にする
+    const nv = $('noticeView');
+    if (nv) {
+      new MutationObserver(() => {
+        const open = !nv.hidden;
+        document.body.classList.toggle('notice-open', open);
+        document.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('active', open ? b.dataset.mode === 'notice' : b.dataset.mode === document.body.dataset.mode));
+      }).observe(nv, { attributes: true, attributeFilter: ['hidden'] });
+    }
     // 下のタブ
     document.querySelectorAll('.mtab').forEach((b) => b.addEventListener('click', () => {
       const m = b.dataset.mode;
+      if (m !== 'notice' && noticeOpen() && m === document.body.dataset.mode) {
+        const c = $('closeNotice');
+        if (c) c.click();
+        return;
+      }
       if (m === 'event' && document.body.dataset.mode === 'event' && route.view !== 'events') {
         go({ view: 'events' });
         return;
