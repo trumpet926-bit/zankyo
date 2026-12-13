@@ -12,6 +12,8 @@ const ClubAPI = (function () {
   const mock = /[?&]mock=1\b/.test(location.search);
   // お試し版（/preview/ に置いたもの）：本物のデータを使うが、みんなへの通知は送らない
   const preview = /\/preview\//.test(location.pathname);
+  // 説明書の画面写真を撮るときは「お試しモード」の帯を出さない
+  if (mock && localStorage.getItem('zankyo-club-shot') === '1') document.documentElement.classList.add('cl-shot');
   // お試しモードの最初のデータ（曲目リストなど）は公開しない場所（share/）にあるので、手元で開いたときだけ読める
   let seedReady = Promise.resolve();
   if (mock && typeof CLUB_SEED === 'undefined') {

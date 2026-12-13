@@ -565,3 +565,5 @@ html, body { background-color: var(--bg); }
 .zk-year-y { color: var(--bf-royal); }
 .zk-year-pg i { color: var(--bf-mustard); }
 .zk-year.next { border-color: #B9CFDB; }
+
+html.cl-shot .cl-mock { display: none; }
