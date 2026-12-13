@@ -567,3 +567,7 @@ html, body { background-color: var(--bg); }
 .zk-year.next { border-color: #B9CFDB; }
 
 html.cl-shot .cl-mock { display: none; }
+
+/* 押したことがすぐわかるように */
+.cl-btn:active, .cl-pill:active, .cl-vote:active, .cl-osx button:active, .cl-person:active, .cl-like:active, .cl-ask:active { transform: scale(0.95); }
+.cl-btn, .cl-pill, .cl-vote, .cl-osx button, .cl-person, .cl-like, .cl-ask { transition: transform 0.08s; -webkit-tap-highlight-color: transparent; }

@@ -88,8 +88,51 @@
     dates: '候補の日を1つ以上入れてください。', name: '名前を入れてください。',
   };
 
+  // すぐ画面に出してよい軽い操作（出欠・投票・○△×・いいね・受け取りの印など）：
+  // 押した瞬間にこの端末で同じ決まり（ClubCore）を当てて描き直し、受け取り口へはうしろで順に送る
+  const QUICK = new Set(['attend', 'vote', 'poll-answer', 'post-like', 'money-paid', 'decide', 'program-order', 'part-set', 'notice-tag']);
+  let sending = Promise.resolve();
+  let pending = 0;
+  function actQuick(o, okMsg) {
+    const copy = JSON.parse(JSON.stringify(data.state));
+    const r = ClubCore.apply(copy, o, { member: me(), owner: isOwner(), reader: ClubAPI.reader() }, Date.now(), () => 'tmp' + Math.random().toString(36).slice(2, 10));
+    if (!r.ok) {
+      toast(ERRORS[r.error] || 'うまくいきませんでした。');
+      return Promise.resolve(null);
+    }
+    data = Object.assign({}, data, { state: copy });
+    render();
+    if (okMsg) toast(okMsg);
+    pending++;
+    const job = sending.then(async () => {
+      try {
+        const res = await ClubAPI.op(o);
+        pending--;
+        if (!res || !res.ok) {
+          toast(ERRORS[res && res.error] || '送れませんでした。もう一度ためしてください。');
+          if (res && res.state) { data = { state: res.state, me: res.me, owner: res.owner, now: res.now }; render(); }
+          return null;
+        }
+        // 続けて押した操作がまだ残っているときは、受け取り口の返事で画面を戻さない
+        if (!pending && res.state) {
+          data = { state: res.state, me: res.me, owner: res.owner, now: res.now };
+          if (!$('clSheet')) render();
+        }
+        return res;
+      } catch (e) {
+        pending--;
+        toast('つながりませんでした。電波のよいところでもう一度。');
+        refresh();
+        return null;
+      }
+    });
+    sending = job;
+    return Promise.resolve(r);
+  }
+
   // 操作を送る。うまくいったら画面を描き直す
   async function act(o, okMsg) {
+    if (QUICK.has(o.type) && data && data.state && (isMember() || isOwner())) return actQuick(o, okMsg);
     if (busy) return null;
     busy = true;
     document.body.classList.add('cl-busy');
@@ -114,6 +157,7 @@
   }
 
   async function refresh() {
+    if (pending) return; // 送っている途中の操作があるときは、読み直しで画面を戻さない
     try {
       const r = await ClubAPI.load();
       if (r && r.ok) {
