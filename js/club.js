@@ -264,6 +264,7 @@
     const st = S();
     let html = '';
     if (ClubAPI.mock) html += '<div class="cl-mock">お試しモード：この端末の中だけで動いています（みんなには届きません）</div>';
+    if (ClubAPI.preview) html += '<div class="cl-mock">お試し版：データは本物です。みんなへの通知は送りません</div>';
     if (!data) {
       html += '<div class="cl-card cl-center cl-muted">読みこんでいます…</div>';
       root.innerHTML = html;

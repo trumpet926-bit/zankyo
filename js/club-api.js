@@ -10,6 +10,8 @@ const ClubAPI = (function () {
   const MOCK_KEY = 'zankyo-club-mock';
   const MOCK_FILES = 'zankyo-club-mock-files';
   const mock = /[?&]mock=1\b/.test(location.search);
+  // お試し版（/preview/ に置いたもの）：本物のデータを使うが、みんなへの通知は送らない
+  const preview = /\/preview\//.test(location.pathname);
   // お試しモードの最初のデータ（曲目リストなど）は公開しない場所（share/）にあるので、手元で開いたときだけ読める
   let seedReady = Promise.resolve();
   if (mock && typeof CLUB_SEED === 'undefined') {
@@ -105,7 +107,7 @@ const ClubAPI = (function () {
       const a2 = mockActor(s);
       return Object.assign({}, r, { state: ClubCore.viewFor(s, a2.member, a2.owner), me: a2.member, owner: a2.owner, now: Date.now() });
     }
-    const data = await post({ action: 'club-op', reader: reader(), ownerKey: owner() || undefined, op: o });
+    const data = await post({ action: 'club-op', reader: reader(), ownerKey: owner() || undefined, op: o, quiet: preview || undefined });
     if (data && data.state) remember({ ok: true, state: data.state, me: data.me, owner: data.owner, now: data.now });
     return data;
   }
@@ -160,5 +162,5 @@ const ClubAPI = (function () {
     return b;
   }
 
-  return { load, op, upload, file, cached, mock, reader };
+  return { load, op, upload, file, cached, mock, preview, reader };
 })();

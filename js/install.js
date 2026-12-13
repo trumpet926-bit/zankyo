@@ -8,6 +8,9 @@
   const isInAppBrowser = /\bLine\//i.test(ua) || /FBAN|FBAV|Instagram/.test(ua);
   const DISMISS_KEY = 'practice-app-install-dismissed';
 
+  // お試し版（/preview/）では、ホーム画面への追加やファイルの保存はしない（本物のアプリとまざらないように）
+  if (/\/preview\//.test(location.pathname)) return;
+
   // 電波がなくても動くように、ファイルを端末に保存しておく
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
