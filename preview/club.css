@@ -467,3 +467,7 @@ table.cl-kv { width: 100%; border-collapse: collapse; margin-top: 10px; font-siz
 
 /* 上のお知らせボタンは、下のタブ「お知らせ」にまとめたので出さない（ボタン自体は下のタブから使う） */
 .app-header .header-notice { display: none; }
+
+/* ロゴ：丸いはんこの形をやめて、書の「残響」の字をそのまま（2026-12-13 タカシさん） */
+.app-header .brand-logo { width: auto; height: 50px; padding: 0; border-radius: 0; background: none !important; box-shadow: none; }
+.zk-view .zk-logo { width: 190px; height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; }
