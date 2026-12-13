@@ -557,6 +557,12 @@
     $('noticeDot').hidden = count === 0;
     $('openNotice').classList.toggle('has-new', count > 0); // 読んでいないお知らせがあると、ベルが揺れる
     $('noticeDot').textContent = count > 9 ? '9+' : String(count || '');
+    // 下のタブ「お知らせ」にも同じ数を出す（上のお知らせボタンは、下のタブにまとめたので出していない）
+    const tabDot = document.getElementById('mtabNoticeBadge');
+    if (tabDot) {
+      tabDot.hidden = count === 0;
+      tabDot.textContent = count > 9 ? '9+' : String(count || '');
+    }
     try {
       if (navigator.setAppBadge) {
         if (count) navigator.setAppBadge(count);
@@ -630,6 +636,8 @@
       date.className = 'notice-date';
       date.textContent = formatDate(n.at);
       head.appendChild(date);
+      const evTag = eventTag(n);
+      if (evTag) head.appendChild(evTag);
       if (card.classList.contains('fresh')) {
         const tag = document.createElement('span');
         tag.className = 'notice-new';
@@ -750,6 +758,7 @@
       $('noticeTitleInput').value = n.title || '';
       $('noticeBodyInput').value = n.body || '';
       $('noticeSend').textContent = '更新する';
+      fillEventSel(n.id);
       $('noticeAttachBox').hidden = true; // 添付はそのまま（なおすのは見出しと本文だけ）
       $('noticeCompose').hidden = false;
       $('noticeWrite').hidden = true;
@@ -763,6 +772,48 @@
     editingId = null;
     $('noticeSend').textContent = '全員に送る';
     $('noticeAttachBox').hidden = false;
+  }
+
+  // どのイベントの話か（イベントの札）：メンバー登録した人だけ選べる（club.js）
+  function fillEventSel(noticeId) {
+    const club = window.ClubUI;
+    const ok = !!(club && club.isMember());
+    $('noticeEventRow').hidden = !ok;
+    if (!ok) return;
+    const cur = noticeId ? club.eventOfNotice(noticeId) : null;
+    const sel = $('noticeEventSel');
+    sel.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = '（イベントの話ではない）';
+    sel.appendChild(none);
+    club.tagChoices().forEach((e) => {
+      const o = document.createElement('option');
+      o.value = e.id;
+      o.textContent = e.title;
+      sel.appendChild(o);
+    });
+    sel.value = cur ? cur.id : '';
+  }
+  async function saveEventTag(noticeId) {
+    const club = window.ClubUI;
+    if (!club || !club.isMember() || $('noticeEventRow').hidden) return;
+    try {
+      await club.tagNotice(noticeId, $('noticeEventSel').value);
+    } catch (e) {}
+  }
+  function eventTag(n) {
+    const club = window.ClubUI;
+    const ev = club && club.eventOfNotice(n.id);
+    if (!ev) return null;
+    const b = document.createElement('button');
+    b.className = 'notice-event-tag';
+    b.textContent = ev.title;
+    b.addEventListener('click', () => {
+      closeNotice();
+      club.openEvent(ev.id);
+    });
+    return b;
   }
 
   // 書くときの名前（持ち主は名前を入れていなければ「タカシ」）
@@ -1189,6 +1240,7 @@
         const res = await post({ action: 'notice-edit', id: editingId, ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), title, body });
         if (!res.ok) throw new Error(res.error);
         markSeen([`${editingId}:${res.edited}`]); // 自分で直したものは「更新」にしない
+        await saveEventTag(editingId);
         stopEditing();
         $('noticeTitleInput').value = '';
         $('noticeBodyInput').value = '';
@@ -1229,6 +1281,7 @@
       }
       addMine(res.id);
       markSeen([res.id]); // 自分が書いたものは「新着」にしない
+      await saveEventTag(res.id);
       $('noticeTitleInput').value = '';
       $('noticeBodyInput').value = '';
       clearPicked();
@@ -1264,6 +1317,7 @@
     $('noticeCompose').hidden = false;
     $('noticeWrite').hidden = true;
     $('noticeSendNote').textContent = '';
+    fillEventSel(null);
     $('noticeTitleInput').focus();
   });
   // 「📋 コピーした文を貼る」：メールなどの文を、見出しと本文に分けて入れる

@@ -34,6 +34,7 @@
   <link rel="icon" href="icons/icon-192.png?v=20261123" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="icons/icon-180.png?v=20261123">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="club.css">
 </head>
 <body>
   <header class="app-header">
@@ -110,6 +111,69 @@
       <div class="install-body" id="installBody"></div>
       <button class="btn primary" id="installButton" hidden>ホーム画面に追加</button>
     </div>
+
+    <!-- ホームとイベント（club.js が描く） -->
+    <section class="club-view" id="clubHome"></section>
+    <section class="club-view" id="clubEvents"></section>
+
+    <!-- 道具箱：今までの練習の道具 -->
+    <nav class="tool-nav" aria-label="道具箱">
+      <button class="tab active" data-panel="metronome">
+        <span class="tab-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7.5 20.5 10.3 4.2a1.2 1.2 0 0 1 1.2-1h1a1.2 1.2 0 0 1 1.2 1l2.8 16.3Z" class="line"/>
+            <path d="M6 20.5h12" class="line"/>
+            <path d="M12 16.5 16.8 6.5" class="line"/>
+            <circle cx="15.1" cy="10" r="1.7" class="dot"/>
+          </svg>
+        </span>
+        <span class="tab-label">メトロノーム</span>
+      </button>
+      <button class="tab" data-panel="tuner">
+        <span class="tab-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 16.5a8.5 8.5 0 0 1 17 0" class="line"/>
+            <path d="M12 6.2V8M6.2 9.2l1.2 1.2M17.8 9.2l-1.2 1.2" class="line"/>
+            <path d="M12 16.5 15.6 10.4" class="line"/>
+            <circle cx="12" cy="16.5" r="1.9" class="dot"/>
+          </svg>
+        </span>
+        <span class="tab-label">チューナー</span>
+      </button>
+      <button class="tab" data-panel="scale">
+        <span class="tab-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <ellipse cx="5.6" cy="18.3" rx="2.4" ry="1.8" transform="rotate(-20 5.6 18.3)" class="dot"/>
+            <ellipse cx="11.6" cy="14.6" rx="2.4" ry="1.8" transform="rotate(-20 11.6 14.6)" class="dot"/>
+            <ellipse cx="17.6" cy="10.9" rx="2.4" ry="1.8" transform="rotate(-20 17.6 10.9)" class="dot"/>
+            <path d="M7.8 17.6V8.8M13.8 13.9V5.6M19.8 10.2V2.9" class="line"/>
+            <path d="M7.8 8.8 19.8 2.9" class="beam"/>
+          </svg>
+        </span>
+        <span class="tab-label">音階</span>
+      </button>
+      <button class="tab" data-panel="recorder">
+        <span class="tab-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="2.8" width="6" height="11.2" rx="3" class="line"/>
+            <path d="M5.8 11a6.2 6.2 0 0 0 12.4 0" class="line"/>
+            <path d="M12 17.2v3.3M8.8 20.5h6.4" class="line"/>
+          </svg>
+        </span>
+        <span class="tab-label">録音</span>
+      </button>
+      <button class="tab" data-panel="ensemble">
+        <span class="tab-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="5.8" cy="11" r="2.4" class="line"/>
+            <circle cx="18.2" cy="11" r="2.4" class="line"/>
+            <path d="M1.8 20a4 4 0 0 1 8 0M14.2 20a4 4 0 0 1 8 0" class="line"/>
+            <path d="M9.6 7.2a3.4 3.4 0 0 1 4.8 0M7.6 4.8a6.4 6.4 0 0 1 8.8 0" class="line"/>
+          </svg>
+        </span>
+        <span class="tab-label">オンライン合奏</span>
+      </button>
+    </nav>
 
     <!-- メトロノーム -->
     <section class="panel active" id="panel-metronome">
@@ -730,6 +794,7 @@
           </div>
           <input type="text" id="noticeTitleInput" maxlength="60" placeholder="見出し">
           <textarea id="noticeBodyInput" rows="6" maxlength="2000" placeholder="本文"></textarea>
+          <label class="notice-event-row" id="noticeEventRow" hidden><span>どのイベントの話？（なくてもOK）</span><select id="noticeEventSel"></select></label>
           <div class="notice-attach" id="noticeAttachBox">
             <label class="btn small notice-attach-btn">
               📎 ファイルをつける
@@ -824,13 +889,22 @@
         <p class="zk-eyebrow">ENSEMBLE REVERBERATION</p>
         <p class="zk-lead">香川大学吹奏楽団の OB で結成した<br>アンサンブルです。</p>
       </header>
+      <!-- 残響の年表：終わったイベントが自動で並ぶ（club.js） -->
+      <section id="zkTimelineSection">
+        <h2 class="zk-heading">残響の年表</h2>
+        <p class="zk-sub">みんなで作ってきた、残響のアルバムです。写真やひとことは、いつでも足せます。</p>
+        <div class="zk-years" id="zkYears"></div>
+      </section>
       <section id="zkAlbumSection" hidden>
-        <h2 class="zk-heading">思い出のアルバム</h2>
+        <h2 class="zk-heading">写真と音源のアルバム</h2>
         <div class="zk-put-row"><button class="zk-put-btn" id="zkPut" hidden>＋ 音源や写真を置く</button></div>
         <div class="zk-albums" id="zkAlbums"></div>
       </section>
-      <h2 class="zk-heading">これまでの演奏</h2>
-      <div class="zk-videos" id="zkVideos"></div>
+      <!-- 動画は年表のそれぞれの本番に入ったので、ここには出さない -->
+      <section id="zkVideoSection" hidden>
+        <h2 class="zk-heading">これまでの演奏</h2>
+        <div class="zk-videos" id="zkVideos"></div>
+      </section>
       <section id="zkSharedSection" hidden>
         <h2 class="zk-heading">今日の練習</h2>
         <div class="zk-shared" id="zkShared"></div>
@@ -927,61 +1001,23 @@
     </div>
   </div>
 
-  <nav class="tab-bar">
-    <button class="tab active" data-panel="metronome">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7.5 20.5 10.3 4.2a1.2 1.2 0 0 1 1.2-1h1a1.2 1.2 0 0 1 1.2 1l2.8 16.3Z" class="line"/>
-          <path d="M6 20.5h12" class="line"/>
-          <path d="M12 16.5 16.8 6.5" class="line"/>
-          <circle cx="15.1" cy="10" r="1.7" class="dot"/>
-        </svg>
-      </span>
-      <span class="tab-label">メトロノーム</span>
+  <!-- 下のタブ：ホーム／イベント／道具箱／お知らせ（club.js） -->
+  <nav class="tab-bar main-tabs">
+    <button class="mtab" data-mode="home">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7" class="line"/><path d="M6 9.5V20h12V9.5" class="line"/><path d="M10 20v-5h4v5" class="line"/></svg><i class="mtab-badge" id="mtabHomeBadge" hidden></i></span>
+      <span class="tab-label">ホーム</span>
     </button>
-    <button class="tab" data-panel="tuner">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3.5 16.5a8.5 8.5 0 0 1 17 0" class="line"/>
-          <path d="M12 6.2V8M6.2 9.2l1.2 1.2M17.8 9.2l-1.2 1.2" class="line"/>
-          <path d="M12 16.5 15.6 10.4" class="line"/>
-          <circle cx="12" cy="16.5" r="1.9" class="dot"/>
-        </svg>
-      </span>
-      <span class="tab-label">チューナー</span>
+    <button class="mtab" data-mode="event">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5h17v10h-17z" class="line"/><path d="M15.5 7.5v10" class="line" stroke-dasharray="2 2"/><path d="M7 11h5M7 14h3.5" class="line"/></svg></span>
+      <span class="tab-label">イベント</span>
     </button>
-    <button class="tab" data-panel="scale">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <ellipse cx="5.6" cy="18.3" rx="2.4" ry="1.8" transform="rotate(-20 5.6 18.3)" class="dot"/>
-          <ellipse cx="11.6" cy="14.6" rx="2.4" ry="1.8" transform="rotate(-20 11.6 14.6)" class="dot"/>
-          <ellipse cx="17.6" cy="10.9" rx="2.4" ry="1.8" transform="rotate(-20 17.6 10.9)" class="dot"/>
-          <path d="M7.8 17.6V8.8M13.8 13.9V5.6M19.8 10.2V2.9" class="line"/>
-          <path d="M7.8 8.8 19.8 2.9" class="beam"/>
-        </svg>
-      </span>
-      <span class="tab-label">音階</span>
+    <button class="mtab" data-mode="tools">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 20.5 10.3 4.2a1.2 1.2 0 0 1 1.2-1h1a1.2 1.2 0 0 1 1.2 1l2.8 16.3Z" class="line"/><path d="M6 20.5h12" class="line"/><path d="M12 16.5 16.8 6.5" class="line"/><circle cx="15.1" cy="10" r="1.7" class="dot"/></svg></span>
+      <span class="tab-label">道具箱</span>
     </button>
-    <button class="tab" data-panel="recorder">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="2.8" width="6" height="11.2" rx="3" class="line"/>
-          <path d="M5.8 11a6.2 6.2 0 0 0 12.4 0" class="line"/>
-          <path d="M12 17.2v3.3M8.8 20.5h6.4" class="line"/>
-        </svg>
-      </span>
-      <span class="tab-label">録音</span>
-    </button>
-    <button class="tab" data-panel="ensemble">
-      <span class="tab-icon">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="5.8" cy="11" r="2.4" class="line"/>
-          <circle cx="18.2" cy="11" r="2.4" class="line"/>
-          <path d="M1.8 20a4 4 0 0 1 8 0M14.2 20a4 4 0 0 1 8 0" class="line"/>
-          <path d="M9.6 7.2a3.4 3.4 0 0 1 4.8 0M7.6 4.8a6.4 6.4 0 0 1 8.8 0" class="line"/>
-        </svg>
-      </span>
-      <span class="tab-label">オンライン合奏</span>
+    <button class="mtab" data-mode="notice">
+      <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" class="line"/><path d="M10 20.5a2 2 0 0 0 4 0" class="line"/></svg><i class="mtab-badge" id="mtabNoticeBadge" hidden></i></span>
+      <span class="tab-label">お知らせ</span>
     </button>
   </nav>
 
@@ -1015,6 +1051,9 @@
   <script src="js/watch-remote.js"></script>
   <script src="js/hidden-share.js"></script>
   <script src="js/notice.js"></script>
+  <script src="js/club-core.js"></script>
+  <script src="js/club-api.js"></script>
+  <script src="js/club.js"></script>
   <script src="js/install.js"></script>
   <script src="js/update.js"></script>
 </body>
