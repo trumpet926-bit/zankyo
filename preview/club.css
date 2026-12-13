@@ -477,3 +477,91 @@ table.cl-kv { width: 100%; border-collapse: collapse; margin-top: 10px; font-siz
 .app-header .mini-metro { margin-left: auto; }
 .cl-share-app { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
 .cl-share-app .cl-ask-ic { background: var(--cl-teal-soft); }
+
+/* ================================================================
+   色の刷新（2026-12-13）：ブルーフェスのサムネイルの空気感
+   かすんだ空と瀬戸内の海の青・ロイヤルブルー・からし色・墨の書。
+   丸や帯の形（T'S コンセプト）はそのまま、色だけを合わせる
+   ================================================================ */
+:root {
+  --bf-sky: #EEF3F5;      /* かすんだ空 */
+  --bf-mist: #DDE8EE;     /* 霧 */
+  --bf-sea: #3E86B0;      /* 海 */
+  --bf-sea-soft: #D8E8F1;
+  --bf-island: #5E97AE;   /* 島かげ */
+  --bf-royal: #1450B4;    /* Takamatsu BlueFes の文字 */
+  --bf-mustard: #E3B514;  /* music の文字 */
+  --bf-sumi: #1B1D21;     /* 墨 */
+
+  --bg: #F3F6F7;
+  --surface: #FFFFFF;
+  --accent: var(--bf-mustard);
+  --accent-soft: rgba(227, 181, 20, 0.2);
+  --ts-yellow: var(--bf-mustard);
+  --ts-blue: var(--bf-royal);
+  --soft-yellow: #F6E6A8;
+
+  --cl-cream: #F3F6F7;
+  --cl-paper: #E6EEF2;
+  --cl-ink: var(--bf-sumi);
+  --cl-muted: #5D6A72;
+  --cl-yellow: var(--bf-mustard);
+  --cl-soft: #F6E6A8;
+  --cl-teal: var(--bf-sea);
+  --cl-teal-soft: var(--bf-sea-soft);
+  --cl-blue: var(--bf-royal);
+  --cl-line: #DBE4E9;
+}
+html, body { background-color: var(--bg); }
+
+/* 上の帯：空から海へ。右下に島かげの丸、墨の「残響」 */
+.app-header {
+  background:
+    radial-gradient(circle at calc(100% - 26px) 100%, var(--bf-royal) 0 24px, transparent 25px),
+    linear-gradient(180deg, #E9F0F3 0%, #D2E3EC 62%, #A9CCDE 100%);
+  color: var(--bf-sumi);
+  border-bottom: 0;
+}
+.app-header .brand-logo { filter: brightness(0); opacity: 0.88; }
+.app-header .brand-sub { color: var(--bf-royal); font-weight: 500; }
+.mini-metro { background: rgba(255, 255, 255, 0.75); border-color: rgba(20, 80, 180, 0.18); color: var(--bf-sumi); }
+
+/* 下のタブ */
+.tab-bar, .tab-bar::after { background: rgba(243, 246, 247, 0.97); }
+.mtab.active { color: var(--bf-royal); }
+.mtab.active .tab-icon { background: var(--bf-mustard); color: var(--bf-sumi); }
+
+/* ホーム・イベント */
+.cl-h::before { background: var(--bf-royal); box-shadow: 14px 0 0 -2px var(--bf-mustard); }
+.cl-hero { border-color: var(--bf-royal); }
+.cl-hero::after { background: var(--bf-sea); box-shadow: 13px 0 0 var(--bf-royal), 26px 0 0 var(--bf-mustard); }
+.cl-btn { background: var(--bf-royal); color: #fff; }
+.cl-btn.o { border-color: var(--bf-royal); color: var(--bf-royal); background: transparent; }
+.cl-btn.t { background: var(--bf-sea); }
+.cl-seg button.on { background: var(--bf-royal); color: #fff; }
+.cl-subtabs a { border-color: var(--bf-royal); color: var(--bf-royal); }
+.cl-date { background: var(--bf-royal); }
+.cl-date.k-party { background: var(--bf-sea); }
+.cl-ticket { background: linear-gradient(180deg, #F0C93A 0%, var(--bf-mustard) 100%); }
+.cl-ticket.past { background: linear-gradient(180deg, #E6EFF4 0%, #C9DEEA 100%); }
+.cl-ticket-edit { border-color: var(--bf-sumi); }
+.cl-prog li::before { color: var(--bf-royal); }
+.cl-phase { border-color: var(--bf-royal); }
+.cl-mock { background: var(--bf-sea); }
+.cl-register { background: #FFFBEA; }
+
+/* 道具箱の切り替え：選んだものはからし色 */
+.tool-nav .tab.active .tab-icon { background: var(--bf-mustard); color: var(--bf-sumi); }
+
+/* 残響のページ：かすんだ空と海。墨の書 */
+.zk-view {
+  background:
+    radial-gradient(circle at 0 0, var(--bf-mustard) 0 110px, transparent 111px),
+    radial-gradient(circle at 100% 210px, var(--bf-royal) 0 50px, transparent 51px),
+    linear-gradient(180deg, #EEF3F5 0%, #E2ECF1 55%, #C6DCE8 100%) fixed;
+}
+.zk-view .zk-logo { filter: brightness(0); opacity: 0.88; }
+.zk-eyebrow { color: var(--bf-royal); }
+.zk-year-y { color: var(--bf-royal); }
+.zk-year-pg i { color: var(--bf-mustard); }
+.zk-year.next { border-color: #B9CFDB; }
