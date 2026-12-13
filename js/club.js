@@ -95,6 +95,7 @@
     'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete',
     'sched-add', 'sched-edit', 'sched-delete', 'money-add', 'money-edit', 'money-delete',
     'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
+    'member-edit', 'member-delete',
   ]);
   let sending = Promise.resolve();
   let pending = 0;
@@ -375,6 +376,12 @@
     html += shown.length ? shown.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">まだ投稿はありません。練習や打ち上げの写真をどうぞ</div>';
     if (posts.length > shown.length) html += `<button class="cl-btn o wide" data-act="more-posts">もっと見る</button>`;
     html += `</div></div>`;
+    // 自分の登録（名前・楽器を直せる）。タカシの端末には、メンバーの一覧も
+    if (isMember()) {
+      const m = st.members[me()];
+      html += `<div class="cl-card cl-me-card"><span class="cl-muted">あなたの登録</span><b>${esc(m.name)}</b>${m.part ? `<span class="cl-muted">${esc(m.part)}</span>` : ''}<button class="cl-btn o" data-act="me-edit">直す</button></div>`;
+    }
+    if (isOwner()) html += `<button class="cl-card cl-share-app" data-act="members"><span class="cl-ask-ic">👥</span><span class="cl-ask-tx">メンバーの一覧（タカシだけ）<small>${Object.keys(st.members).length}人 ・ 名前を直す・二重の登録を消す</small></span><span class="cl-go">›</span></button>`;
     // アプリを人に紹介する（QRコードの画面。前は上の帯にあった）
     html += `<button class="cl-card cl-share-app" data-act="share-app"><span class="cl-ask-ic">📱</span><span class="cl-ask-tx">このアプリを人に紹介する<small>QRコードを見せて、スマホに入れてもらえます</small></span><span class="cl-go">›</span></button>`;
     root.innerHTML = html;
@@ -1203,6 +1210,42 @@
     sh.querySelector('#clPtClear').addEventListener('click', () => save(''));
   }
 
+  // ---------- メンバーの登録を直す ----------
+  function editMember(id) {
+    const m = S().members[id];
+    if (!m) return;
+    const mine = id === me();
+    const sh = sheet(mine ? 'あなたの登録を直す' : `${m.name} さんの登録`, `
+      <label class="cl-field"><span>名前</span><input id="clMeName" maxlength="20" value="${esc(m.name)}"></label>
+      <label class="cl-field"><span>楽器（パート）</span><input id="clMePart" maxlength="20" value="${esc(m.part || '')}" placeholder="例：トランペット"></label>
+      ${mine ? '<p class="cl-muted">名前を変えたら、タブレットなどべつの端末でも、新しい名前で登録し直すとつながります。</p>' : ''}
+      <div class="cl-row"><button class="cl-btn y" id="clMeSave">保存する</button>${isOwner() && !mine ? '<button class="cl-btn r" id="clMeDel">このメンバーを消す</button>' : ''}</div>`);
+    sh.querySelector('#clMeSave').addEventListener('click', async () => {
+      const name = sh.querySelector('#clMeName').value.trim();
+      if (!name) return toast(ERRORS.name);
+      if (Object.values(S().members).some((x) => x.id !== id && x.name === name)) return toast(`「${name}」はもう登録されています。べつの名前にしてください`);
+      const r = await act({ type: 'member-edit', id, name, part: sh.querySelector('#clMePart').value }, '直しました');
+      if (!r) return;
+      if (mine && typeof settings === 'object') {
+        settings.noticeName = name; // お知らせで使う名前もそろえる
+        if (typeof saveSettings === 'function') saveSettings(settings);
+      }
+      closeSheet();
+      if (!mine) openMembers();
+    });
+    const del = sh.querySelector('#clMeDel');
+    if (del) del.addEventListener('click', () => confirmSheet(`${m.name} さんの登録を消しますか？（二重に登録したときなど）。出欠や投票の記録は「退会」と出ます。`, '消す', async () => {
+      await act({ type: 'member-delete', id }, '消しました');
+      openMembers();
+    }));
+  }
+  function openMembers() {
+    const list = Object.values(S().members).sort((a, b) => a.at - b.at);
+    const sh = sheet('メンバーの一覧', `<div class="cl-menu">${list.map((m) => `<button class="cl-menu-item" data-id="${esc(m.id)}">${esc(m.name)}${m.part ? `<span class="cl-muted">　${esc(m.part)}</span>` : ''}${m.id === me() ? '<span class="cl-muted">（あなた）</span>' : ''}</button>`).join('') || '<p class="cl-muted">まだだれも登録していません</p>'}</div>
+      <p class="cl-muted">たたくと、名前を直したり、二重の登録を消したりできます。</p>`);
+    sh.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => editMember(b.dataset.id)));
+  }
+
   // ---------- 小さなメニュー ----------
   function menu(title, items) {
     const sh = sheet(title, `<div class="cl-menu">${items.map((it, i) => `<button class="cl-menu-item${it.danger ? ' danger' : ''}" data-i="${i}">${esc(it.label)}</button>`).join('')}</div>`);
@@ -1486,6 +1529,8 @@
         confirmSheet(`「${r.title}」を外しますか？`, '外す', () => act({ type: 'rec-delete', eventId: e.id, id: r.id }, '外しました'));
         break;
       }
+      case 'me-edit': return editMember(me());
+      case 'members': return openMembers();
       case 'share-app': {
         const b = $('openShare');
         if (b) b.click();

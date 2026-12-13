@@ -571,3 +571,9 @@ html.cl-shot .cl-mock { display: none; }
 /* 押したことがすぐわかるように */
 .cl-btn:active, .cl-pill:active, .cl-vote:active, .cl-osx button:active, .cl-person:active, .cl-like:active, .cl-ask:active { transform: scale(0.95); }
 .cl-btn, .cl-pill, .cl-vote, .cl-osx button, .cl-person, .cl-like, .cl-ask { transition: transform 0.08s; -webkit-tap-highlight-color: transparent; }
+
+/* あなたの登録 */
+.cl-me-card { display: flex; align-items: center; gap: 10px; margin-top: 28px; flex-wrap: wrap; }
+.cl-me-card b { font-size: 16px; font-weight: 500; }
+.cl-me-card .cl-btn { margin-left: auto; min-height: 36px; padding: 6px 16px; }
+.cl-me-card + .cl-share-app, .cl-share-app + .cl-share-app { margin-top: 0; }
