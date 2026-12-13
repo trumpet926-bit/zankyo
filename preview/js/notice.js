@@ -557,6 +557,12 @@
     $('noticeDot').hidden = count === 0;
     $('openNotice').classList.toggle('has-new', count > 0); // 読んでいないお知らせがあると、ベルが揺れる
     $('noticeDot').textContent = count > 9 ? '9+' : String(count || '');
+    // 下のタブ「お知らせ」にも同じ数を出す（上のお知らせボタンは、下のタブにまとめたので出していない）
+    const tabDot = document.getElementById('mtabNoticeBadge');
+    if (tabDot) {
+      tabDot.hidden = count === 0;
+      tabDot.textContent = count > 9 ? '9+' : String(count || '');
+    }
     try {
       if (navigator.setAppBadge) {
         if (count) navigator.setAppBadge(count);
