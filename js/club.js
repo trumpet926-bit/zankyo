@@ -379,7 +379,15 @@
     const archived = allPosts.filter((p) => p.archived);
     if (route.archived) {
       html += `<h2 class="cl-h">しまった投稿</h2><button class="cl-back" data-act="archived-close">‹ みんなの投稿にもどる</button>`;
-      html += archived.length ? archived.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">しまった投稿はありません</div>';
+      // 投稿した月ごとに分けて、新しい順に
+      let lastMonth = '';
+      html += archived.length ? archived.map((p) => {
+        const d = new Date(p.at);
+        const month = `${d.getFullYear()}年${d.getMonth() + 1}月`;
+        const head = month !== lastMonth ? `<h3 class="cl-h3 cl-month">${month}</h3>` : '';
+        lastMonth = month;
+        return head + postCard(p);
+      }).join('') : '<div class="cl-card cl-muted cl-center">しまった投稿はありません</div>';
     } else {
       const posts = allPosts.filter((p) => !p.archived);
       const shown = posts.slice(0, route.morePosts ? 60 : 8);

@@ -594,3 +594,4 @@ body.notice-open .main-tabs { z-index: 35; }
 .notice-view, .share-view { background: radial-gradient(circle at 100% 0, #CFE0EA 0 84px, transparent 85px), var(--bg); }
 
 .cl-archived-link { display: block; margin: 12px auto 0; }
+.cl-month { border-bottom: 1px solid var(--cl-line); padding-bottom: 4px; }
