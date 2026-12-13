@@ -2,7 +2,7 @@
 
 (function () {
   const APP_URL = 'https://trumpet926-bit.github.io/zankyo/';
-  const SHARE_TEXT = '管楽器の練習アプリ「残響 PracticeTool」。無料・登録不要で、スマホですぐ使えます。';
+  const SHARE_TEXT = '残響のアプリ「残響ノオト」。本番ごとの出欠・曲えらび・日程・写真と、練習の道具（メトロノーム・チューナーなど）がひとつに。';
 
   function openShare() {
     $('shareCopy').textContent = 'コピー';
@@ -23,7 +23,7 @@
   $('shareSend').addEventListener('click', () => {
     const url = `${APP_URL}?openExternalBrowser=1`;
     if (navigator.share) {
-      navigator.share({ title: '残響 PracticeTool', text: SHARE_TEXT, url }).catch(() => {});
+      navigator.share({ title: '残響ノオト', text: SHARE_TEXT, url }).catch(() => {});
     } else {
       $('shareCopy').click();
     }

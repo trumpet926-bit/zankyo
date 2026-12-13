@@ -202,9 +202,9 @@
     share.className = 'ens-btn outline small';
     share.textContent = 'リンクを送る';
     share.addEventListener('click', async () => {
-      const text = `残響 PracticeTool のオンライン合奏「${room.code}」に参加してください`;
+      const text = `残響ノオト のオンライン合奏「${room.code}」に参加してください`;
       if (navigator.share) {
-        navigator.share({ title: '残響 PracticeTool', text, url: inviteUrl() }).catch(() => {});
+        navigator.share({ title: '残響ノオト', text, url: inviteUrl() }).catch(() => {});
         return;
       }
       try {

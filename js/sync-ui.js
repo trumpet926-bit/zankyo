@@ -606,9 +606,9 @@
       box.innerHTML = '<button class="btn small" id="syncShare">リンクを送る</button>';
     }
     $('syncShare').addEventListener('click', async () => {
-      const text = `残響 PracticeTool の部屋「${room.code}」に入ってください`;
+      const text = `残響ノオト の部屋「${room.code}」に入ってください`;
       if (navigator.share) {
-        navigator.share({ title: '残響 PracticeTool', text, url: inviteUrl() }).catch(() => {});
+        navigator.share({ title: '残響ノオト', text, url: inviteUrl() }).catch(() => {});
       } else {
         try {
           await navigator.clipboard.writeText(`${text}\n${inviteUrl()}`);

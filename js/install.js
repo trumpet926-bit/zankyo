@@ -20,7 +20,7 @@
   // アイコンの絵を変えたら、ここと manifest.webmanifest・index.html の ?v= を同じ値に上げる
   // Android：Chrome がアプリの情報（manifest）を見直したときに、ホーム画面のアイコンを自動で替える（数日以内）
   // iPhone：ホーム画面のアイコンは追加したときのまま替わらないので、入れ直しの案内を一度だけ出す
-  const ICON_VERSION = '20261123';
+  const ICON_VERSION = '20261213';
   const ICON_KEY = 'practice-app-icon-version';
   if (isStandalone) {
     let seen = null;
@@ -32,13 +32,13 @@
         markSeen();
       } else {
         const banner = document.getElementById('installBanner');
-        document.getElementById('installTitle').textContent = 'アプリのアイコンが新しくなりました';
+        document.getElementById('installTitle').textContent = 'アプリの名前とアイコンが新しくなりました（残響ノオト）';
         document.getElementById('installBody').innerHTML =
           'iPhone のホーム画面のアイコンは、自動では替わりません。新しいアイコンにするには、入れ直してください。' +
           '<ol><li>ホーム画面のこのアプリを長押しして <b>削除</b></li>' +
           '<li>Safari で <b>trumpet926-bit.github.io/zankyo</b> を開く</li>' +
           '<li><b>共有ボタン</b>（□に↑）→ <b>「ホーム画面に追加」</b></li></ol>' +
-          '※ 残したい録音は、先に「録音」の画面の「共有・保存」で保存してください。';
+          '※ 入れ直したら、メンバー登録で前と同じ名前を入れるとつながります。残したい録音は、先に道具箱の「録音」の「共有・保存」で保存してください。';
         const button = document.getElementById('installButton');
         button.textContent = 'このままでよい';
         button.hidden = false;
