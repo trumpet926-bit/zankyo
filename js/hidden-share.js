@@ -712,3 +712,17 @@ function clearSharedRecordings() {
   $('zkViewer').hidden = true;
   document.querySelectorAll('#zkAlbumTracks audio').forEach((a) => a.pause());
 }
+
+// イベントの画面の「昔のアルバムを開く」から：残響のページを開いて、題名の合うアルバムを出す（club.js）
+window.openZankyoAlbum = async function (title, id) {
+  if ($('zankyoView').hidden && typeof window.openZankyo === 'function') window.openZankyo();
+  const norm = (s) => String(s || '').replace(/[\s　_]/g, '');
+  for (let i = 0; i < 60; i++) {
+    const album = shareData.albums.find((a) => a.id === id) || shareData.albums.find((a) => norm(a.title) === norm(title));
+    if (album) {
+      openAlbum(album.id);
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+};

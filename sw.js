@@ -8,6 +8,7 @@ const FILES = [
   './',
   'index.html',
   'style.css',
+  'club.css',
   'manifest.webmanifest',
   'js/version.js',
   'js/music.js',
@@ -30,6 +31,9 @@ const FILES = [
   'js/calib.js',
   'js/edo-faces.js',
   'js/notice.js',
+  'js/club-core.js',
+  'js/club-api.js',
+  'js/club.js',
   'js/sync.js',
   'js/sync-ui.js',
   'js/ensemble.js',
@@ -161,7 +165,9 @@ self.addEventListener('notificationclick', (event) => {
     if (list.length) {
       const client = list[0];
       await client.focus();
-      client.postMessage({ type: 'notice-open' });
+      // イベントの知らせ（#event=…）はそのイベントを、ほかはお知らせを開く
+      const hash = /#[\w=-]+$/.exec(link);
+      client.postMessage(hash ? { type: 'club-open', hash: hash[0] } : { type: 'notice-open' });
       return;
     }
     await self.clients.openWindow(link);

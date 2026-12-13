@@ -68,7 +68,8 @@
 
   function openZankyo() {
     stopMetronome();
-    renderVideos();
+    if (!$('zkVideoSection') || !$('zkVideoSection').hidden) renderVideos(); // 動画は年表に入ったので、隠しているときは読みこまない
+    if (typeof window.renderZankyoTimeline === 'function') window.renderZankyoTimeline();
     renderSharedRecordings();
     $('zankyoView').hidden = false;
     $('zankyoView').scrollTop = 0;
@@ -91,4 +92,6 @@
     openZankyo();
   });
   $('closeZankyo').addEventListener('click', closeZankyo);
+  window.openZankyo = openZankyo;
+  window.closeZankyo = closeZankyo;
 })();

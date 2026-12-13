@@ -35,6 +35,9 @@ function currentPanel() {
 
 // direction：右隣へ移るとき 1、左隣へ移るとき -1（画面が入ってくる向きに使う）
 function showPanel(name, direction = 0) {
+  // 練習の道具は「道具箱」のタブの中にある（ほかのタブを見ていたら道具箱に切り替える）
+  if (typeof window.setAppMode === 'function') window.setAppMode('tools');
+  else window.startInTools = true;
   if (name === currentPanel()) return;
   if (name !== 'tuner') {
     stopTuner(); // 他の画面ではマイクを使わない
@@ -75,7 +78,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
   }, { passive: true });
 
   document.querySelector('main').addEventListener('touchend', (e) => {
-    if (!start) return;
+    if (!start || document.body.dataset.mode !== 'tools') return; // 道具箱の中だけ
     const dx = e.changedTouches[0].clientX - start.x;
     const dy = e.changedTouches[0].clientY - start.y;
     const quick = Date.now() - start.time < 600;
@@ -989,15 +992,17 @@ function renderRecordings() {
       <div class="rec-actions">
         <button class="btn small" data-act="rename">名前</button>
         <button class="btn small" data-act="share">共有・保存</button>
-        ${typeof ownerKey === 'function' && ownerKey() ? '<button class="btn small" data-act="hidden">残響に置く</button>' : ''}
+        <button class="btn small" data-act="club">練習の録音にする</button>
         <button class="btn small danger" data-act="delete">削除</button>
       </div>`;
     item.querySelector('.rec-title').textContent = displayName(rec); // 名前は文字としてそのまま表示する
     item.querySelector('.rec-main').addEventListener('click', () => openInPlayer(rec, true));
     item.querySelector('[data-act="rename"]').addEventListener('click', () => startRename(item, rec));
     item.querySelector('[data-act="share"]').addEventListener('click', () => shareRecording(rec));
-    const hidden = item.querySelector('[data-act="hidden"]');
-    if (hidden) hidden.addEventListener('click', () => startHiddenShare(item, rec)); // 持ち主だけ：残響のページに置く
+    // イベントの練習の録音として、メンバーみんなが聞けるところに入れる（club.js）
+    item.querySelector('[data-act="club"]').addEventListener('click', () => {
+      if (window.ClubUI) window.ClubUI.attachRecording({ ...rec, name: displayName(rec) });
+    });
     item.querySelector('[data-act="delete"]').addEventListener('click', () => deleteRecording(rec));
     list.appendChild(item);
   });
