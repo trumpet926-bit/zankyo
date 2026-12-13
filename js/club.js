@@ -90,9 +90,24 @@
 
   // すぐ画面に出してよい軽い操作（出欠・投票・○△×・いいね・受け取りの印など）：
   // 押した瞬間にこの端末で同じ決まり（ClubCore）を当てて描き直し、受け取り口へはうしろで順に送る
-  const QUICK = new Set(['attend', 'vote', 'poll-answer', 'post-like', 'money-paid', 'decide', 'program-order', 'part-set', 'notice-tag']);
+  const QUICK = new Set([
+    'attend', 'vote', 'poll-answer', 'post-like', 'money-paid', 'decide', 'program-order', 'part-set', 'notice-tag',
+    'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete',
+    'sched-add', 'sched-edit', 'sched-delete', 'money-add', 'money-edit', 'money-delete',
+    'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
+  ]);
   let sending = Promise.resolve();
   let pending = 0;
+  // 手元で仮につけた番号 → 受け取り口がつけた本当の番号（あとから送る操作の番号を差しかえる）
+  const idMap = {};
+  const rid = (x) => idMap[x] || x;
+  const ID_KEYS = ['id', 'eventId', 'songId', 'pollId', 'commentId', 'member', 'payer'];
+  function mapIds(o) {
+    const out = Object.assign({}, o);
+    ID_KEYS.forEach((k) => { if (typeof out[k] === 'string' && idMap[out[k]]) out[k] = idMap[out[k]]; });
+    if (Array.isArray(out.songIds)) out.songIds = out.songIds.map((x) => idMap[x] || x);
+    return out;
+  }
   function actQuick(o, okMsg) {
     const copy = JSON.parse(JSON.stringify(data.state));
     const r = ClubCore.apply(copy, o, { member: me(), owner: isOwner(), reader: ClubAPI.reader() }, Date.now(), () => 'tmp' + Math.random().toString(36).slice(2, 10));
@@ -106,8 +121,14 @@
     pending++;
     const job = sending.then(async () => {
       try {
-        const res = await ClubAPI.op(o);
+        const res = await ClubAPI.op(mapIds(o));
         pending--;
+        if (r.id && res && res.id && r.id !== res.id) {
+          idMap[r.id] = res.id;
+          // 開いている画面が仮の番号なら、本当の番号に差しかえる
+          if (route.id === r.id) route.id = res.id;
+          if (route.pick === r.id) route.pick = res.id;
+        }
         if (!res || !res.ok) {
           toast(ERRORS[res && res.error] || '送れませんでした。もう一度ためしてください。');
           if (res && res.state) { data = { state: res.state, me: res.me, owner: res.owner, now: res.now }; render(); }
@@ -117,6 +138,7 @@
         if (!pending && res.state) {
           data = { state: res.state, me: res.me, owner: res.owner, now: res.now };
           if (!$('clSheet')) render();
+          else needsRender = true;
         }
         return res;
       } catch (e) {
@@ -192,6 +214,9 @@
   };
 
   function go(r) {
+    // 仮の番号で開こうとしたときは、本当の番号に差しかえる
+    if (r.id && idMap[r.id]) r.id = idMap[r.id];
+    if (r.pick && idMap[r.pick]) r.pick = idMap[r.pick];
     route = r;
     document.body.dataset.mode = r.view === 'home' ? 'home' : 'event';
     document.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('active', b.dataset.mode === document.body.dataset.mode));
@@ -213,6 +238,8 @@
 
   // ---------- 描く ----------
   function render() {
+    if (route.id && idMap[route.id]) route.id = idMap[route.id];
+    if (route.pick && idMap[route.pick]) route.pick = idMap[route.pick];
     if (document.body.dataset.mode === 'home') renderHome();
     else if (document.body.dataset.mode === 'event') {
       if (route.view === 'event' && S().events[route.id]) renderEvent(S().events[route.id]);
@@ -528,9 +555,14 @@
     });
     return wrap.querySelector('.cl-sheet-bd');
   }
+  let needsRender = false;
   function closeSheet() {
     const w = $('clSheet');
     if (w) w.remove();
+    if (needsRender) {
+      needsRender = false;
+      render();
+    }
     if (!document.querySelector('.cl-viewer')) document.body.style.overflow = '';
   }
   function confirmSheet(text, yesLabel, onYes) {
@@ -1367,12 +1399,12 @@
       case 'attend': act({ type: 'attend', eventId: e.id, value: e.attend[me()] === actEl.dataset.v && actEl.classList.contains('cl-pill') ? '' : actEl.dataset.v }, { yes: '「出る」にしました', no: '「出ない」にしました', maybe: '「まだわからない」にしました' }[actEl.dataset.v]); break;
       case 'cand-add': return go({ view: 'songs', pick: e.id });
       case 'vote': {
-        const c = e.cands.find((x) => x.id === actEl.closest('[data-cand]').dataset.cand);
+        const c = e.cands.find((x) => x.id === rid(actEl.closest('[data-cand]').dataset.cand));
         act({ type: 'vote', eventId: e.id, id: c.id, on: !c.votes.includes(me()) });
         break;
       }
       case 'cand-menu': {
-        const c = e.cands.find((x) => x.id === actEl.closest('[data-cand]').dataset.cand);
+        const c = e.cands.find((x) => x.id === rid(actEl.closest('[data-cand]').dataset.cand));
         const s = songOf(c.songId) || {};
         const items = [
           { label: c.decided ? '「決定」を取り消す' : 'この曲で決定（みんなに知らせます）', run: () => act({ type: 'decide', eventId: e.id, id: c.id, on: !c.decided }, c.decided ? '取り消しました' : '決定しました。曲目に入れました') },
@@ -1382,7 +1414,7 @@
         return menu(s.title || '曲', items);
       }
       case 'poll-ans': {
-        const p = e.polls.find((x) => x.id === actEl.closest('[data-poll]').dataset.poll);
+        const p = e.polls.find((x) => x.id === rid(actEl.closest('[data-poll]').dataset.poll));
         const ans = Object.assign({}, p.answers[me()] || {});
         ans[actEl.dataset.i] = actEl.dataset.v;
         act({ type: 'poll-answer', eventId: e.id, pollId: p.id, answers: ans });
@@ -1394,17 +1426,17 @@
         act({ type: 'poll-answer', eventId: e.id, pollId: p.id, answers: p.answers[me()] || {}, note: box.querySelector('.cl-poll-note').value }, 'ひとことを送りました');
         break;
       }
-      case 'poll-decide': return decidePoll(e, e.polls.find((x) => x.id === actEl.closest('[data-poll]').dataset.poll));
+      case 'poll-decide': return decidePoll(e, e.polls.find((x) => x.id === rid(actEl.closest('[data-poll]').dataset.poll)));
       case 'poll-new': return newPoll(e);
       case 'poll-menu': {
-        const p = e.polls.find((x) => x.id === actEl.closest('[data-poll]').dataset.poll);
+        const p = e.polls.find((x) => x.id === rid(actEl.closest('[data-poll]').dataset.poll));
         const items = [];
         if (!p.decided && isMember()) items.push({ label: '日にちを決める', run: () => decidePoll(e, p) });
         if (p.by === me() || isOwner() || e.by === me()) items.push({ label: 'この日程調整を消す', danger: true, run: () => act({ type: 'poll-delete', eventId: e.id, pollId: p.id }, '消しました') });
         return items.length ? menu(p.title, items) : null;
       }
       case 'sched-new': return editSched(e, null);
-      case 'sched-menu': return editSched(e, e.sched.find((x) => x.id === actEl.closest('[data-sched]').dataset.sched));
+      case 'sched-menu': return editSched(e, e.sched.find((x) => x.id === rid(actEl.closest('[data-sched]').dataset.sched)));
       case 'prog-up':
       case 'prog-down': {
         const id = actEl.closest('[data-prog]').dataset.prog;
@@ -1420,14 +1452,14 @@
       case 'part': return editPart(e, actEl.dataset.song, actEl.dataset.member);
       case 'money-new': return editMoney(e, null);
       case 'money-menu': {
-        const x = e.money.find((m) => m.id === actEl.closest('[data-money]').dataset.money);
+        const x = e.money.find((m) => m.id === rid(actEl.closest('[data-money]').dataset.money));
         return menu(x.title, [
           { label: '直す', run: () => editMoney(e, x) },
           { label: '消す', danger: true, run: () => confirmSheet(`「${x.title}」の記録を消しますか？`, '消す', () => act({ type: 'money-delete', eventId: e.id, id: x.id }, '消しました')) },
         ]);
       }
       case 'paid': {
-        const x = e.money.find((m) => m.id === actEl.closest('[data-money]').dataset.money);
+        const x = e.money.find((m) => m.id === rid(actEl.closest('[data-money]').dataset.money));
         const k = actEl.dataset.member;
         act({ type: 'money-paid', eventId: e.id, id: x.id, member: k, on: !x.paid[k] }, x.paid[k] ? '「まだ」にもどしました' : `${nameOf(k)} さんから受け取りました`);
         break;
@@ -1450,7 +1482,7 @@
         break;
       }
       case 'rec-del': {
-        const r = e.recs.find((x) => x.id === actEl.closest('[data-rec]').dataset.rec);
+        const r = e.recs.find((x) => x.id === rid(actEl.closest('[data-rec]').dataset.rec));
         confirmSheet(`「${r.title}」を外しますか？`, '外す', () => act({ type: 'rec-delete', eventId: e.id, id: r.id }, '外しました'));
         break;
       }

@@ -102,6 +102,9 @@ const ClubAPI = (function () {
   async function op(o) {
     if (mock) {
       await seedReady;
+      // お試しモードで、受け取り口の返事が遅いときのまね（テスト用）
+      const delay = Number(localStorage.getItem('zankyo-club-mock-delay') || 0);
+      if (delay) await new Promise((r) => setTimeout(r, delay));
       const s = mockLoad();
       const a = mockActor(s);
       const r = ClubCore.apply(s, o, a, Date.now(), newId);
