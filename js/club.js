@@ -179,6 +179,18 @@
     }
   }
 
+  // 文字を書いている途中か（書いている最中に描き直すと、書きかけが消えてしまう）
+  function typing() {
+    const a = document.activeElement;
+    return !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest('#clubHome, #clubEvents'));
+  }
+  let renderLater = false;
+  document.addEventListener('focusout', () => {
+    setTimeout(() => {
+      if (renderLater && !typing()) { renderLater = false; render(); }
+    }, 300);
+  });
+
   async function refresh() {
     if (pending) return; // 送っている途中の操作があるときは、読み直しで画面を戻さない
     try {
@@ -186,7 +198,8 @@
       if (r && r.ok) {
         data = r;
         loadedOnce = true;
-        render();
+        if (typing()) renderLater = true; // 書き終わってから描き直す
+        else render();
       }
     } catch (e) {
       // 前に読んだものを出したまま
@@ -245,6 +258,16 @@
 
   // ---------- 描く ----------
   function render() {
+    // 書きかけの「ひとこと」（日程調整）を描き直しても残す
+    const notes = {};
+    document.querySelectorAll('[data-poll] .cl-poll-note').forEach((i) => { notes[i.closest('[data-poll]').dataset.poll] = i.value; });
+    renderInner();
+    document.querySelectorAll('[data-poll] .cl-poll-note').forEach((i) => {
+      const k = i.closest('[data-poll]').dataset.poll;
+      if (k in notes) i.value = notes[k];
+    });    document.querySelectorAll('.cl-comment-in textarea').forEach((t) => { if (t.value) growBox(t); });
+  }
+  function renderInner() {
     if (route.id && idMap[route.id]) route.id = idMap[route.id];
     if (route.pick && idMap[route.pick]) route.pick = idMap[route.pick];
     if (document.body.dataset.mode === 'home') renderHome();
@@ -423,6 +446,23 @@
   }
 
   // ---------- 投稿 ----------
+  // コメントの書きかけは端末にとっておく（描き直しても、アプリを閉じても消えない）
+  const DRAFT_KEY = 'club-comment-drafts';
+  let drafts = {};
+  try { drafts = JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch (e) { drafts = {}; }
+  const saveDrafts = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) { /* いっぱいのときは、とっておかない */ } };
+  const openComments = new Set(); // コメント欄を開いている投稿
+  const growBox = (ta) => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`; };
+  document.addEventListener('input', (ev) => {
+    const ta = ev.target;
+    if (!ta.matches || !ta.matches('.cl-comment-in textarea')) return;
+    const k = ta.closest('[data-post]').dataset.post;
+    if (ta.value) drafts[k] = ta.value;
+    else delete drafts[k];
+    saveDrafts();
+    growBox(ta);
+  });
+
   function postCard(p) {
     const st = S();
     const ev = p.eventId ? st.events[p.eventId] : null;
@@ -439,9 +479,9 @@
         <button class="cl-like${liked ? ' on' : ''}" data-act="like" ${isMember() ? '' : 'disabled'}>${liked ? '❤️' : '♡'} <b>${p.likes.length || ''}</b></button>
         <button class="cl-cm" data-act="comments">💬 ${p.comments.length || ''}</button>
       </div>
-      <div class="cl-comments" hidden>
+      <div class="cl-comments"${openComments.has(p.id) || drafts[p.id] ? '' : ' hidden'}>
         ${p.comments.map((c) => `<div class="cl-comment"><b>${esc(nameOf(c.by))}</b> ${linkify(c.text)} <span class="cl-muted">${fmtAgo(c.at)}</span>${c.by === me() || isOwner() ? ` <button class="cl-link" data-act="comment-del" data-id="${esc(c.id)}">消す</button>` : ''}</div>`).join('')}
-        ${isMember() ? `<div class="cl-comment-in"><input maxlength="500" placeholder="コメントを書く"><button class="cl-btn t" data-act="comment">送る</button></div>` : ''}
+        ${isMember() ? `<div class="cl-comment-in"><textarea rows="1" maxlength="500" placeholder="コメントを書く">${esc(drafts[p.id] || '')}</textarea><button class="cl-btn t" data-act="comment">送る</button></div>` : ''}
       </div>
     </div>`;
   }
@@ -1439,14 +1479,17 @@
       case 'comments': {
         const box = postEl.querySelector('.cl-comments');
         box.hidden = !box.hidden;
-        if (!box.hidden) { const i = box.querySelector('input'); if (i) i.focus(); }
+        if (box.hidden) openComments.delete(post.id);
+        else { openComments.add(post.id); const i = box.querySelector('textarea'); if (i) { growBox(i); i.focus(); } }
         break;
       }
       case 'comment': {
-        const inp = postEl.querySelector('.cl-comment-in input');
+        const inp = postEl.querySelector('.cl-comment-in textarea');
         if (!inp.value.trim()) return;
         const id = post.id;
+        openComments.add(id);
         const r = await act({ type: 'post-comment', id, text: inp.value });
+        if (r) { delete drafts[id]; saveDrafts(); const t2 = document.querySelector(`[data-post="${id}"] .cl-comment-in textarea`); if (t2) { t2.value = ''; growBox(t2); } }
         if (r) { const box = document.querySelector(`[data-post="${id}"] .cl-comments`); if (box) box.hidden = false; }
         break;
       }

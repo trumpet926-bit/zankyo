@@ -224,8 +224,8 @@ body.cl-busy .club-view, body.cl-busy .cl-sheet { cursor: progress; }
 .cl-comments { border-top: 1px dashed var(--cl-line); padding: 8px 14px 12px; display: grid; gap: 6px; }
 .cl-comments[hidden] { display: none; }
 .cl-comment { font-size: 14px; line-height: 1.6; }
-.cl-comment-in { display: flex; gap: 6px; }
-.cl-comment-in input { flex: 1; font: inherit; font-size: 15px; border: 1.5px solid var(--cl-line); border-radius: 999px; padding: 8px 12px; min-width: 0; }
+.cl-comment-in { display: flex; gap: 6px; align-items: flex-end; }
+.cl-comment-in textarea { flex: 1; font: inherit; font-size: 15px; line-height: 1.45; border: 1.5px solid var(--cl-line); border-radius: 16px; padding: 8px 12px; min-width: 0; resize: none; overflow-y: auto; max-height: 200px; }
 
 /* ---------- イベントの一覧・チケット ---------- */
 .cl-ev-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
