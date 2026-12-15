@@ -610,3 +610,19 @@ body.notice-open .main-tabs { z-index: 35; }
 .cl-comment .cl-av.face { margin-right: 5px; vertical-align: -6px; }
 .cl-chip { align-items: center; }
 .cl-chip .cl-av.face { margin-left: -5px; }
+
+/* アイコンのえらび場（あなたの登録を直す） */
+.cl-icon-now { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+.cl-icon-now .edo-pic { width: 56px; height: 56px; }
+.cl-icon-set { margin-top: 10px; }
+.cl-icon-h { font-size: 13px; color: var(--muted, #667); margin-bottom: 4px; }
+.cl-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; }
+.cl-icon-pick { position: relative; display: grid; place-items: center; padding: 2px; border: 3px solid transparent; border-radius: 50%; background: none; cursor: pointer; aspect-ratio: 1; }
+.cl-icon-pick .edo-pic { width: 100%; height: auto; max-width: 52px; }
+.cl-icon-pick.on { border-color: #1450B4; box-shadow: 0 0 0 2px #E3B514; }
+.cl-icon-pick:disabled { opacity: .35; cursor: default; }
+.cl-icon-pick small { position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); font-size: 10px; background: rgba(255,255,255,.9); border-radius: 6px; padding: 0 3px; white-space: nowrap; max-width: 64px; overflow: hidden; text-overflow: ellipsis; }
+.cl-icon-auto { aspect-ratio: auto; border-radius: 18px; border: 2px solid #c9ced8; padding: 6px 14px; font-size: 13px; margin-top: 2px; }
+.cl-icon-auto.on { border-color: #1450B4; }
+/* アイコンが長く並ぶので、「保存する」はいつも下に見えるように */
+.cl-row:has(#clMeSave) { position: sticky; bottom: 0; z-index: 2; background: #F2F5F7; padding: 10px 0 6px; margin-top: 12px; }

@@ -192,6 +192,8 @@ var ClubCore = (function () {
         if (nn) target.name = nn;
       }
       if (op.part != null) target.part = str(op.part, LIMIT.name);
+      // 自分でえらんだアイコン（'edo-01' のような絵の番号。空ならおまかせの顔）
+      if (op.icon != null) target.icon = /^[a-z0-9]{1,12}-\d{2}$/.test(String(op.icon)) ? String(op.icon) : '';
       return { ok: true };
     }
     if (type === 'member-delete') {

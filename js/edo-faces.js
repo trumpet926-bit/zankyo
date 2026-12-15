@@ -83,6 +83,40 @@ function edoAssign(names) {
   });
 }
 
+// ---------- 自分でえらぶアイコン（絵：icons/av/<組>-<番号>.webp） ----------
+// えらんだ人はその絵、えらんでいない人は今までどおり江戸の顔（タカシはマエストロ）
+const EDO_ICON_SETS = [
+  { id: 'edo', label: '江戸の人', names: ['お殿様', '武士', '忍者', '町娘', '力士', '飛脚', '火消し', '天狗', '職人', '芸者'] },
+  { id: 'edo2', label: '江戸の人（その2）', names: ['お殿様', '武士', '忍者', '町娘', '力士', '飛脚', '火消し', '天狗', '職人', '芸者'] },
+  { id: 'hito', label: 'いまの人', n: 8 },
+  { id: 'hito2', label: 'いまの人（その2）', n: 10 },
+  { id: 'dobutsu', label: 'どうぶつ', names: ['柴犬', '三毛猫', 'うさぎ', 'くま', 'きつね', 'パンダ', 'たぬき', 'ペンギン', 'ふくろう', 'ひよこ'] },
+  { id: 'wa', label: '和のどうぶつ', names: ['柴犬', '三毛猫', 'うさぎ', 'かえる', 'たぬき', 'きつね', 'さる', 'いのしし', 'くま', 'すずめ'] },
+  { id: 'gakki', label: '楽器', names: ['トランペット', 'トロンボーン', 'クラリネット', 'サックス', 'フルート', 'ホルン', 'ユーフォニアム', 'チューバ', 'ファゴット', 'スネアドラム', 'ドラムセット', '和太鼓', 'メトロノーム', '音符と五線譜', '譜面台'] },
+  { id: 'shizen', label: 'しぜん', names: ['星', '月', '太陽', '雲', '虹', '桜', 'ひまわり', 'クローバー', '若葉', '雪の結晶', '雨', '雷', '富士山', '波', '炎', 'どんぐり', '音符', 'ハート', '結晶', '流れ星'] },
+];
+// 全部のアイコン：[{ id: 'edo-01', set, label }]
+const EDO_ICONS = [];
+EDO_ICON_SETS.forEach((st) => {
+  const n = st.names ? st.names.length : st.n;
+  for (let i = 1; i <= n; i++) EDO_ICONS.push({ id: `${st.id}-${String(i).padStart(2, '0')}`, set: st.id, label: st.names ? st.names[i - 1] : `${st.label} ${i}` });
+});
+const edoIconOk = (id) => EDO_ICONS.some((x) => x.id === id);
+const edoIconSrc = (id) => `icons/av/${id}.webp`;
+// 名前 → えらんだアイコン。端末にとっておく（クラブを読む前のスレッドでも同じ顔が出るように）
+const EDO_ICON_KEY = 'practice-app-face-icons';
+const EDO_CHOSEN = (() => {
+  try { return JSON.parse(localStorage.getItem(EDO_ICON_KEY) || '{}') || {}; } catch (e) { return {}; }
+})();
+function edoSetIcons(map) {
+  Object.keys(EDO_CHOSEN).forEach((k) => delete EDO_CHOSEN[k]);
+  Object.keys(map || {}).forEach((k) => { if (k && edoIconOk(map[k])) EDO_CHOSEN[k] = map[k]; });
+  try { localStorage.setItem(EDO_ICON_KEY, JSON.stringify(EDO_CHOSEN)); } catch (e) { /* とっておけなくてもよい */ }
+}
+function edoIconSvg(id, size = 64, label = '') {
+  return `<img class="edo-face edo-pic" src="${edoIconSrc(id)}" width="${size}" height="${size}" alt="${label}" loading="lazy" decoding="async">`;
+}
+
 function edoPerson(name) {
   if (EDO_ASSIGNED[name]) return EDO_ASSIGNED[name];
   const found = EDO_PEOPLE.find((p) => p.name === name);
@@ -106,6 +140,8 @@ function edoIsMaster(name) {
 
 let edoSvgCount = 0;
 function edoFaceSvg(name, size = 64) {
+  const chosen = EDO_CHOSEN[String(name || '').trim()];
+  if (chosen) return edoIconSvg(chosen, size, name);
   if (edoIsMaster(name)) {
     const mid = `edo${++edoSvgCount}`;
     return `<svg class="edo-face edo-master" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="マエストロ・ヌッツォ"><clipPath id="${mid}c"><circle cx="32" cy="32" r="31"/></clipPath><image href="icons/maestro.png" x="0" y="0" width="64" height="64" clip-path="url(#${mid}c)"/><circle cx="32" cy="32" r="31" fill="none" stroke="${EDO_INK}" stroke-width="1.6"/></svg>`;

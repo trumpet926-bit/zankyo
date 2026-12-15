@@ -2409,3 +2409,6 @@ a.cl-btn { text-decoration: none; }
 .notice-inner, .notice-page, .notice-list, .notice-comments { grid-template-columns: minmax(0, 1fr); }
 .notice-inner > *, .notice-page > *, .notice-list > * { min-width: 0; }
 .th-foot .thread-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 自分でえらんだアイコン（絵）。江戸の顔（SVG）と同じ大きさ・丸で出す */
+.edo-pic { display: block; border-radius: 50%; object-fit: cover; }

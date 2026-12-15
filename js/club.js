@@ -80,6 +80,12 @@
       try { localStorage.setItem('practice-app-face-order', JSON.stringify(names)); } catch (e) { /* とっておけなくてもよい */ }
     }
     edoAssign(names);
+    // 自分でえらんだアイコン
+    if (typeof edoSetIcons === 'function') {
+      const icons = {};
+      Object.values(S().members).forEach((m) => { if (m.icon) icons[m.name] = m.icon; });
+      edoSetIcons(icons);
+    }
   }
   function toast(msg) {
     let t = $('clToast');
@@ -517,7 +523,7 @@
     // 自分の登録（名前・楽器を直せる）。タカシの端末には、メンバーの一覧も
     if (isMember()) {
       const m = st.members[me()];
-      html += `<div class="cl-card cl-me-card"><span class="cl-muted">あなたの登録</span><b>${esc(m.name)}</b>${m.part ? `<span class="cl-muted">${esc(m.part)}</span>` : ''}<button class="cl-btn o" data-act="me-edit">直す</button></div>`;
+      html += `<div class="cl-card cl-me-card">${avatar(me(), 40)}<span class="cl-muted">あなたの登録</span><b>${esc(m.name)}</b>${m.part ? `<span class="cl-muted">${esc(m.part)}</span>` : ''}<button class="cl-btn o" data-act="me-edit">直す・アイコン</button></div>`;
     }
     if (isOwner()) html += `<button class="cl-card cl-share-app" data-act="members"><span class="cl-ask-ic">👥</span><span class="cl-ask-tx">メンバーの一覧（タカシだけ）<small>${Object.keys(st.members).length}人 ・ 名前を直す・二重の登録を消す</small></span><span class="cl-go">›</span></button>`;
     // アプリを人に紹介する（QRコードの画面。前は上の帯にあった）
@@ -1413,13 +1419,23 @@
     const sh = sheet(mine ? 'あなたの登録を直す' : `${m.name} さんの登録`, `
       <label class="cl-field"><span>名前</span><input id="clMeName" maxlength="20" value="${esc(m.name)}"></label>
       <label class="cl-field"><span>楽器（パート）</span><input id="clMePart" maxlength="20" value="${esc(m.part || '')}" placeholder="例：トランペット"></label>
+      ${typeof EDO_ICON_SETS === 'object' ? iconPicker(m) : ''}
       ${mine ? '<p class="cl-muted">名前を変えたら、タブレットなどべつの端末でも、新しい名前で登録し直すとつながります。</p>' : ''}
       <div class="cl-row"><button class="cl-btn y" id="clMeSave">保存する</button>${isOwner() && !mine ? '<button class="cl-btn r" id="clMeDel">このメンバーを消す</button>' : ''}</div>`);
+    // アイコンをえらぶ（押したものに印。保存するで決まる）
+    let icon = m.icon || '';
+    sh.querySelectorAll('.cl-icon-pick').forEach((b) => b.addEventListener('click', () => {
+      if (b.disabled) return;
+      icon = b.dataset.icon;
+      sh.querySelectorAll('.cl-icon-pick').forEach((x) => x.classList.toggle('on', x === b));
+      const cur = sh.querySelector('#clIconNow');
+      if (cur) cur.innerHTML = icon ? edoIconSvg(icon, 56) : '<span class="cl-muted">おまかせ</span>';
+    }));
     sh.querySelector('#clMeSave').addEventListener('click', async () => {
       const name = sh.querySelector('#clMeName').value.trim();
       if (!name) return toast(ERRORS.name);
       if (Object.values(S().members).some((x) => x.id !== id && x.name === name)) return toast(`「${name}」はもう登録されています。べつの名前にしてください`);
-      const r = await act({ type: 'member-edit', id, name, part: sh.querySelector('#clMePart').value }, '直しました');
+      const r = await act({ type: 'member-edit', id, name, part: sh.querySelector('#clMePart').value, icon }, '直しました');
       if (!r) return;
       if (mine && typeof settings === 'object') {
         settings.noticeName = name; // お知らせで使う名前もそろえる
@@ -1433,6 +1449,20 @@
       await act({ type: 'member-delete', id }, '消しました');
       openMembers();
     }));
+  }
+  // アイコンのえらび場（組ごとに並べる。ほかの人が使っているものは、その人の名前が出て、えらべない）
+  function iconPicker(m) {
+    const taken = {};
+    Object.values(S().members).forEach((x) => { if (x.icon && x.id !== m.id) taken[x.icon] = x.name; });
+    const btn = (ic) => {
+      const who = taken[ic.id];
+      return `<button type="button" class="cl-icon-pick${m.icon === ic.id ? ' on' : ''}" data-icon="${ic.id}" title="${esc(who ? `${ic.label}（${who} さん）` : ic.label)}"${who ? ' disabled' : ''}>${edoIconSvg(ic.id, 52, ic.label)}${who ? `<small>${esc(who)}</small>` : ''}</button>`;
+    };
+    return `<div class="cl-field"><span>アイコン</span>
+      <div class="cl-icon-now"><span id="clIconNow">${m.icon ? edoIconSvg(m.icon, 56) : '<span class="cl-muted">おまかせ</span>'}</span><span class="cl-mini">好きな絵を押して「保存する」。ほかの人が使っている絵はえらべません。</span></div>
+      <button type="button" class="cl-icon-pick cl-icon-auto${m.icon ? '' : ' on'}" data-icon="">おまかせ（江戸の顔）</button>
+      ${EDO_ICON_SETS.map((st) => `<div class="cl-icon-set"><div class="cl-icon-h">${esc(st.label)}</div><div class="cl-icon-grid">${EDO_ICONS.filter((ic) => ic.set === st.id).map(btn).join('')}</div></div>`).join('')}
+    </div>`;
   }
   function openMembers() {
     const list = Object.values(S().members).sort((a, b) => a.at - b.at);
