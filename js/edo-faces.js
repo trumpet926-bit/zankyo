@@ -95,7 +95,7 @@ function edoColor(c) {
 }
 
 // マスター（タカシ）だけは、デイリースコアの「マエストロ・ヌッツォ」の顔
-const EDO_MASTER_NAMES = new Set(['タカシ', 'たかし']);
+const EDO_MASTER_NAMES = new Set(['タカシ', 'たかし', 'タカシ🐰']); // 'タカシ🐰' はメンバー登録の名前
 // 持ち主の端末（スマホ・タブレット）で使っている名前も、マスターの名前として足す
 function edoAddMasterName(name) {
   if (name) EDO_MASTER_NAMES.add(String(name).trim());
