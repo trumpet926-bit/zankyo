@@ -603,3 +603,10 @@ body.notice-open .main-tabs { z-index: 35; }
 .cl-sync.saved { border-color: #6aa86f; color: #2f6b34; }
 .cl-sync.offline { border-color: #d08a2b; color: #8a4f00; background: #fff8ec; pointer-events: auto; cursor: pointer; }
 .cl-thread-hint { margin: -4px 4px 10px; text-align: right; }
+
+/* 顔アイコン（江戸のキャラクター）：投稿・コメント・出欠 */
+.cl-av.face { background: none; overflow: hidden; vertical-align: middle; }
+.cl-av.face .edo-face { display: block; width: 100%; height: 100%; }
+.cl-comment .cl-av.face { margin-right: 5px; vertical-align: -6px; }
+.cl-chip { align-items: center; }
+.cl-chip .cl-av.face { margin-left: -5px; }

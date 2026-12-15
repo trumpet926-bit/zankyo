@@ -63,11 +63,23 @@
   function yen(n) {
     return `${Number(n || 0).toLocaleString()}円`;
   }
-  function avatar(id, size) {
+  // 人ごとの顔：江戸のキャラクター（スレッドと同じ顔。タカシはマエストロ）
+  function avatar(id, px = 32) {
     const name = nameOf(id) || '？';
+    if (typeof edoFaceSvg === 'function') return `<span class="cl-av face" style="width:${px}px;height:${px}px">${edoFaceSvg(name, px)}</span>`;
     let h = 0;
     for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    return `<span class="cl-av${size ? ' ' + size : ''}" style="background:${AV_COLORS[h % AV_COLORS.length]}">${esc(name.slice(0, 1))}</span>`;
+    return `<span class="cl-av" style="background:${AV_COLORS[h % AV_COLORS.length]}">${esc(name.slice(0, 1))}</span>`;
+  }
+  // 顔の割りあて（メンバー登録の早い順。スレッドと同じ順なので、同じ人は同じ顔）
+  function assignFaces() {
+    if (typeof edoAssign !== 'function') return;
+    if (isOwner() && isMember() && typeof edoAddMasterName === 'function') edoAddMasterName(S().members[me()].name);
+    const names = Object.values(S().members).sort((a, b) => (a.at || 0) - (b.at || 0)).map((m) => m.name);
+    if (names.length) {
+      try { localStorage.setItem('practice-app-face-order', JSON.stringify(names)); } catch (e) { /* とっておけなくてもよい */ }
+    }
+    edoAssign(names);
   }
   function toast(msg) {
     let t = $('clToast');
@@ -334,6 +346,7 @@
   // ---------- 描く ----------
   function render() {
     syncNoticeName();
+    assignFaces();
     // 書きかけの「ひとこと」（日程調整）を描き直しても残す
     const notes = {};
     document.querySelectorAll('[data-poll] .cl-poll-note').forEach((i) => { notes[i.closest('[data-poll]').dataset.poll] = i.value; });
@@ -562,7 +575,7 @@
         <button class="cl-cm" data-act="comments">💬 ${p.comments.length || ''}</button>
       </div>
       <div class="cl-comments"${openComments.has(p.id) || drafts[p.id] ? '' : ' hidden'}>
-        ${p.comments.map((c) => `<div class="cl-comment"><b>${esc(nameOf(c.by))}</b> ${linkify(c.text)} <span class="cl-muted">${fmtAgo(c.at)}</span>${c.by === me() || isOwner() ? ` <button class="cl-link" data-act="comment-del" data-id="${esc(c.id)}">消す</button>` : ''}</div>`).join('')}
+        ${p.comments.map((c) => `<div class="cl-comment">${avatar(c.by, 22)}<b>${esc(nameOf(c.by))}</b> ${linkify(c.text)} <span class="cl-muted">${fmtAgo(c.at)}</span>${c.by === me() || isOwner() ? ` <button class="cl-link" data-act="comment-del" data-id="${esc(c.id)}">消す</button>` : ''}</div>`).join('')}
         ${isMember() ? `<div class="cl-comment-in"><textarea rows="1" maxlength="500" placeholder="コメントを書く">${esc(drafts[p.id] || '')}</textarea><button class="cl-btn t" data-act="comment">送る</button></div>` : ''}
       </div>
     </div>`;
@@ -855,10 +868,10 @@
     const members = Object.values(S().members);
     const groups = { yes: [], maybe: [], no: [], none: [] };
     members.forEach((m) => groups[e.attend[m.id] || 'none'].push(m));
-    const chip = (m) => `<span class="cl-chip${m.id === me() ? ' me' : ''}">${esc(m.name)}${m.part ? `<small>${esc(m.part)}</small>` : ''}</span>`;
+    const chip = (m) => `<span class="cl-chip${m.id === me() ? ' me' : ''}">${avatar(m.id, 20)}${esc(m.name)}${m.part ? `<small>${esc(m.part)}</small>` : ''}</span>`;
     let body = `<div class="cl-card">`;
     if (past) {
-      const names = groups.yes.map(chip).join('') || (e.program.some((p) => Object.keys(p.parts).length) ? [...new Set(e.program.flatMap((p) => Object.keys(p.parts)))].map((k) => `<span class="cl-chip">${esc(nameOf(k))}</span>`).join('') : '<span class="cl-muted">記録なし</span>');
+      const names = groups.yes.map(chip).join('') || (e.program.some((p) => Object.keys(p.parts).length) ? [...new Set(e.program.flatMap((p) => Object.keys(p.parts)))].map((k) => `<span class="cl-chip">${avatar(k, 20)}${esc(nameOf(k))}</span>`).join('') : '<span class="cl-muted">記録なし</span>');
       return sec('attend', '出た人', `${body}<div class="cl-chips">${names}</div></div>`);
     }
     body += `<div class="cl-att-row"><b class="k-yes">出る ${groups.yes.length}</b><div class="cl-chips">${groups.yes.map(chip).join('') || '<span class="cl-muted">まだいません</span>'}</div></div>`;
