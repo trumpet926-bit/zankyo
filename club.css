@@ -595,3 +595,11 @@ body.notice-open .main-tabs { z-index: 35; }
 
 .cl-archived-link { display: block; margin: 12px auto 0; }
 .cl-month { border-bottom: 1px solid var(--cl-line); padding-bottom: 4px; }
+
+/* 保存のようす（保存しています… → ✓ 保存しました／まだ保存できていません） */
+.cl-mini { font-size: 13px; color: #555; }
+.cl-sync { position: fixed; left: 50%; bottom: calc(140px + env(safe-area-inset-bottom)); transform: translate(-50%, 10px); z-index: 79; background: #fff; color: var(--cl-ink, #222); border: 1px solid #c9d3d8; padding: 7px 14px; border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none; transition: 0.2s; max-width: 92vw; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+.cl-sync.show { opacity: 1; transform: translate(-50%, 0); }
+.cl-sync.saved { border-color: #6aa86f; color: #2f6b34; }
+.cl-sync.offline { border-color: #d08a2b; color: #8a4f00; background: #fff8ec; pointer-events: auto; cursor: pointer; }
+.cl-thread-hint { margin: -4px 4px 10px; text-align: right; }

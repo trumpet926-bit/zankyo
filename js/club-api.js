@@ -62,13 +62,21 @@ const ClubAPI = (function () {
     const res = await fetch(`${URL_}?${q}`);
     return res.json();
   }
-  async function post(body) {
-    const res = await fetch(URL_, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify(body),
-    });
-    return res.json();
+  // 返事が来ないまま待ち続けないよう、90秒で切る（送る箱に残るので、あとで送り直す）
+  async function post(body, timeout) {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = ctl ? setTimeout(() => ctl.abort(), timeout || 90000) : 0;
+    try {
+      const res = await fetch(URL_, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(body),
+        signal: ctl ? ctl.signal : undefined,
+      });
+      return await res.json();
+    } finally {
+      clearTimeout(t);
+    }
   }
 
   function remember(data) {
@@ -105,6 +113,8 @@ const ClubAPI = (function () {
       // お試しモードで、受け取り口の返事が遅いときのまね（テスト用）
       const delay = Number(localStorage.getItem('zankyo-club-mock-delay') || 0);
       if (delay) await new Promise((r) => setTimeout(r, delay));
+      // 電波がないときのまね（テスト用）
+      if (localStorage.getItem('zankyo-club-mock-offline') === '1') throw new Error('offline');
       const s = mockLoad();
       const a = mockActor(s);
       const r = ClubCore.apply(s, o, a, Date.now(), newId);

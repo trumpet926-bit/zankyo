@@ -51,12 +51,12 @@
       </svg>
     </h1>
     <!-- お知らせ（だれでも書けて全員に届く） -->
-    <button class="header-share header-notice" id="openNotice" aria-label="お知らせ">
+    <button class="header-share header-notice" id="openNotice" aria-label="スレッド">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/>
         <path d="M10 20.5a2 2 0 0 0 4 0"/>
       </svg>
-      <span>お知らせ</span>
+      <span>スレッド</span>
       <i class="notice-dot" id="noticeDot" hidden></i>
     </button>
     <!-- アプリを人に紹介する（QRコードを見せる） -->
@@ -88,7 +88,7 @@
         <svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>
       </span>
       <div class="notice-intro-text">
-        <b>「お知らせ」ができました</b>
+        <b>「スレッド」ができました</b>
         <span>タカシからの連絡は、これからここに届きます。名前を入れて、通知を受け取れるようにしてください。</span>
       </div>
       <button class="ens-btn gold notice-intro-open" id="noticeIntroOpen">見てみる</button>
@@ -771,29 +771,31 @@
     <div class="notice-inner">
       <!-- お知らせ と 連絡 は別のページ（上の切り替えで移る） -->
       <div class="notice-tabs" role="tablist">
-        <button class="notice-tab active" id="noticeTabNews" role="tab" aria-selected="true">お知らせ</button>
+        <button class="notice-tab active" id="noticeTabNews" role="tab" aria-selected="true">スレッド</button>
+        <button class="notice-tab" id="noticeTabDev" role="tab" aria-selected="false">開発きろく</button>
         <button class="notice-tab" id="noticeTabContact" role="tab" aria-selected="false">タカシに連絡</button>
       </div>
 
       <section class="notice-page" id="noticePageNews">
         <form class="notice-card" id="noticeNameForm" hidden>
-          <p>はじめに、お名前を教えてください。お知らせを読んだことがタカシに伝わり、お知らせを書けるようになります。</p>
+          <p>はじめに、お名前を教えてください。スレッドを読んだことがタカシに伝わり、スレッドを立てたり返信したりできるようになります。</p>
           <div class="notice-row">
             <input type="text" id="noticeNameInput" maxlength="20" placeholder="お名前" autocomplete="name">
             <button class="ens-btn gold" type="submit">決める</button>
           </div>
         </form>
         <div class="notice-owner-bar" id="noticeOwnerBar" hidden>
-          <button class="btn small notice-reload" id="noticeReload" type="button">↻ 新しいお知らせを確かめる</button>
-          <button class="ens-btn gold notice-write" id="noticeWrite">＋ 書く</button>
+          <button class="btn small notice-reload" id="noticeReload" type="button">↻ 新しい書きこみを確かめる</button>
+          <button class="ens-btn gold notice-write" id="noticeWrite">＋ 新しいスレッド</button>
         </div>
         <div class="notice-card notice-compose" id="noticeCompose" hidden>
           <div class="notice-paste-row">
             <button class="btn small notice-paste" id="noticePaste" type="button">📋 コピーした文を貼る</button>
             <span class="note small-note">メールなどの文をコピーしてから押してね</span>
           </div>
-          <input type="text" id="noticeTitleInput" maxlength="60" placeholder="見出し">
-          <textarea id="noticeBodyInput" rows="6" maxlength="2000" placeholder="本文"></textarea>
+          <p class="note small-note notice-compose-help">話のテーマごとに1つのスレッドを立てて、みんなで返信しながら進めます（例：Tシャツのデザイン、新年会の店）。返信にも写真やファイルをつけられます。</p>
+          <input type="text" id="noticeTitleInput" maxlength="60" placeholder="テーマ（例：Tシャツのデザイン）">
+          <textarea id="noticeBodyInput" rows="6" maxlength="2000" placeholder="最初の書きこみ"></textarea>
           <label class="notice-event-row" id="noticeEventRow" hidden><span>どのイベントの話？（なくてもOK）</span><select id="noticeEventSel"></select></label>
           <div class="notice-attach" id="noticeAttachBox">
             <label class="btn small notice-attach-btn">
@@ -805,7 +807,7 @@
           </div>
           <div class="notice-row">
             <button class="ens-btn outline" id="noticeCancel" type="button">やめる</button>
-            <button class="ens-btn gold" id="noticeSend">全員に送る</button>
+            <button class="ens-btn gold" id="noticeSend">スレッドを立てる</button>
           </div>
         </div>
         <p class="note small-note notice-send-note" id="noticeSendNote"></p>
@@ -818,6 +820,12 @@
           </div>
           <p class="note small-note" id="noticeMe" hidden>お名前：<b id="noticeMeName"></b> <button class="btn small" id="noticeRename" type="button">変える</button></p>
         </div>
+      </section>
+
+      <!-- 開発きろく：アプリをどう直したか（js/devlog.js）。みんなが見られる -->
+      <section class="notice-page notice-dev" id="noticePageDev" hidden>
+        <p class="note small-note">残響ノオトを、いつ・どう直したかの記録です。「こうしてほしい」は、スレッドかタカシにどうぞ。</p>
+        <div id="devlogList"></div>
       </section>
 
       <section class="notice-page notice-contact" id="noticePageContact" hidden>
@@ -1001,7 +1009,7 @@
     </div>
   </div>
 
-  <!-- 下のタブ：ホーム／イベント／道具箱／お知らせ（club.js） -->
+  <!-- 下のタブ：ホーム／イベント／道具箱／スレッド（club.js。スレッドの中身は notice.js） -->
   <nav class="tab-bar main-tabs">
     <button class="mtab" data-mode="home">
       <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7" class="line"/><path d="M6 9.5V20h12V9.5" class="line"/><path d="M10 20v-5h4v5" class="line"/></svg><i class="mtab-badge" id="mtabHomeBadge" hidden></i></span>
@@ -1016,8 +1024,8 @@
       <span class="tab-label">道具箱</span>
     </button>
     <button class="mtab" data-mode="notice">
-      <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15Z" class="line"/><path d="M10 20.5a2 2 0 0 0 4 0" class="line"/></svg><i class="mtab-badge" id="mtabNoticeBadge" hidden></i></span>
-      <span class="tab-label">お知らせ</span>
+      <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h12v8.5H8.5L5 16.5v-3H3.5z" class="line"/><path d="M15.5 9h5v8h-1.5v3l-3.5-3h-5v-3.5" class="line"/></svg><i class="mtab-badge" id="mtabNoticeBadge" hidden></i></span>
+      <span class="tab-label">スレッド</span>
     </button>
   </nav>
 
@@ -1050,6 +1058,7 @@
   <script src="js/xmas.js"></script>
   <script src="js/watch-remote.js"></script>
   <script src="js/hidden-share.js"></script>
+  <script src="js/devlog.js"></script>
   <script src="js/notice.js"></script>
   <script src="js/club-core.js"></script>
   <script src="js/club-api.js"></script>

@@ -86,6 +86,7 @@
     member: '先にメンバー登録をしてください。', perm: 'これを変えられるのは、作った人とタカシだけです。', gone: '見つかりませんでした（消されたかもしれません）。',
     title: '名前を入れてください。', date: '日にちの形がちがいます。', shares: '割る人を1人以上選んでください。', empty: '何か書くか、写真を選んでください。',
     dates: '候補の日を1つ以上入れてください。', name: '名前を入れてください。',
+    'dup-song': '同じ名前の曲が、もう曲目リストにあります。',
   };
 
   // すぐ画面に出してよい軽い操作（出欠・投票・○△×・いいね・受け取りの印など）：
@@ -97,10 +98,25 @@
     'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
     'member-edit', 'member-delete', 'post-archive',
   ]);
-  let sending = Promise.resolve();
-  let pending = 0;
+  // ---------- 送る箱（outbox）----------
+  // 押した操作は、まずこの端末の「送る箱」に入れて（アプリを閉じても残る）、受け取り口へ1つずつ送る。
+  // 返事が来たら箱から出す。電波が切れた・返事の前にアプリが閉じた → 次に開いたとき・電波がもどったときに送り直す。
+  // 操作ごとに番号（cid）をつけているので、送り直しても受け取り口で2つにはならない（ClubCore.apply）
+  const OUTBOX_KEY = 'zankyo-club-outbox';
+  const IDMAP_KEY = 'zankyo-club-idmap';
+  const loadJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+  let outbox = loadJson(OUTBOX_KEY, []);
   // 手元で仮につけた番号 → 受け取り口がつけた本当の番号（あとから送る操作の番号を差しかえる）
-  const idMap = {};
+  const idMap = loadJson(IDMAP_KEY, {});
+  function saveOutbox() {
+    try {
+      localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+      // 古い差しかえは捨てる（箱が空のときだけ）
+      if (!outbox.length && Object.keys(idMap).length > 200) Object.keys(idMap).forEach((k) => delete idMap[k]);
+      localStorage.setItem(IDMAP_KEY, JSON.stringify(idMap));
+    } catch (e) {}
+  }
+  const newCid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const rid = (x) => idMap[x] || x;
   const ID_KEYS = ['id', 'eventId', 'songId', 'pollId', 'commentId', 'member', 'payer'];
   function mapIds(o) {
@@ -109,7 +125,31 @@
     if (Array.isArray(out.songIds)) out.songIds = out.songIds.map((x) => idMap[x] || x);
     return out;
   }
+  const pendingCount = () => outbox.length;
+
+  // 画面の下に「保存しています… → 保存しました ✓」を出す（保存できたかどうかが、いつもわかるように）
+  let syncState = '';
+  function showSync(state) {
+    syncState = state;
+    let el = $('clSync');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'clSync';
+      el.className = 'cl-sync';
+      el.setAttribute('role', 'status');
+      document.body.appendChild(el);
+      el.addEventListener('click', () => { if (syncState === 'offline') flush(); });
+    }
+    clearTimeout(el._h);
+    el.className = 'cl-sync show ' + state;
+    if (state === 'saving') el.textContent = `保存しています…${outbox.length > 1 ? `（${outbox.length}件）` : ''}`;
+    else if (state === 'saved') el.textContent = '✓ 保存しました';
+    else if (state === 'offline') el.textContent = `⚠ まだ保存できていません（${outbox.length}件）。電波がもどったら自動で送ります。押すと今すぐ送ります`;
+    if (state === 'saved') el._h = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
   function actQuick(o, okMsg) {
+    o = Object.assign({ cid: newCid() }, o);
     const copy = JSON.parse(JSON.stringify(data.state));
     const r = ClubCore.apply(copy, o, { member: me(), owner: isOwner(), reader: ClubAPI.reader() }, Date.now(), () => 'tmp' + Math.random().toString(36).slice(2, 10));
     if (!r.ok) {
@@ -119,39 +159,73 @@
     data = Object.assign({}, data, { state: copy });
     render();
     if (okMsg) toast(okMsg);
-    pending++;
-    const job = sending.then(async () => {
-      try {
-        const res = await ClubAPI.op(mapIds(o));
-        pending--;
-        if (r.id && res && res.id && r.id !== res.id) {
-          idMap[r.id] = res.id;
-          // 開いている画面が仮の番号なら、本当の番号に差しかえる
-          if (route.id === r.id) route.id = res.id;
-          if (route.pick === r.id) route.pick = res.id;
-        }
-        if (!res || !res.ok) {
-          toast(ERRORS[res && res.error] || '送れませんでした。もう一度ためしてください。');
-          if (res && res.state) { data = { state: res.state, me: res.me, owner: res.owner, now: res.now }; render(); }
-          return null;
-        }
-        // 続けて押した操作がまだ残っているときは、受け取り口の返事で画面を戻さない
-        if (!pending && res.state) {
-          data = { state: res.state, me: res.me, owner: res.owner, now: res.now };
-          if (!$('clSheet')) render();
-          else needsRender = true;
-        }
-        return res;
-      } catch (e) {
-        pending--;
-        toast('つながりませんでした。電波のよいところでもう一度。');
-        refresh();
-        return null;
-      }
-    });
-    sending = job;
+    outbox.push({ o, tmp: r.id || '' });
+    saveOutbox();
+    flush();
     return Promise.resolve(r);
   }
+
+  // 箱の中身を順に送る（同時に2つは走らせない）
+  let flushing = false;
+  let retryTimer = 0;
+  async function flush() {
+    if (flushing || !outbox.length) return;
+    flushing = true;
+    clearTimeout(retryTimer);
+    showSync('saving');
+    let last = null;
+    while (outbox.length) {
+      const item = outbox[0];
+      let res;
+      try {
+        res = await ClubAPI.op(mapIds(item.o));
+      } catch (e) {
+        res = undefined;
+      }
+      if (!res || typeof res !== 'object') {
+        // つながらなかった：箱に残したまま、少し待って送り直す
+        flushing = false;
+        showSync('offline');
+        retryTimer = setTimeout(flush, 20000);
+        return;
+      }
+      outbox.shift();
+      if (item.tmp && res.id && item.tmp !== res.id) {
+        idMap[item.tmp] = res.id;
+        // 開いている画面が仮の番号なら、本当の番号に差しかえる
+        if (route.id === item.tmp) route.id = res.id;
+        if (route.pick === item.tmp) route.pick = res.id;
+      }
+      saveOutbox();
+      if (!res.ok) {
+        toast(ERRORS[res.error] || '保存できませんでした。もう一度ためしてください。');
+      }
+      if (res.state) last = res;
+      if (outbox.length) showSync('saving');
+    }
+    flushing = false;
+    showSync('saved');
+    if (last) {
+      data = { state: last.state, me: last.me, owner: last.owner, now: last.now };
+      if ($('clSheet')) needsRender = true;
+      else if (typing()) renderLater = true;
+      else render();
+    }
+  }
+  // 箱に残っている操作を、手元の画面に重ねて出す（開き直したとき、まだ届いていない分も見えるように）
+  function overlayOutbox(d) {
+    if (!d || !d.state || !outbox.length) return d;
+    const copy = JSON.parse(JSON.stringify(d.state));
+    outbox.forEach((item) => {
+      let used = false;
+      ClubCore.apply(copy, mapIds(item.o), { member: d.me || me(), owner: isOwner(), reader: ClubAPI.reader() }, Date.now(),
+        () => (!used && item.tmp ? ((used = true), item.tmp) : 'tmp' + Math.random().toString(36).slice(2, 10)));
+    });
+    return Object.assign({}, d, { state: copy });
+  }
+  window.addEventListener('online', () => flush());
+  // 新しい版への切りかえ（update.js）は、書いている途中・送っている途中は待ってもらう
+  window.clubBusy = () => !!$('clSheet') || outbox.length > 0 || typing();
 
   // 操作を送る。うまくいったら画面を描き直す
   async function act(o, okMsg) {
@@ -192,10 +266,11 @@
   });
 
   async function refresh() {
-    if (pending) return; // 送っている途中の操作があるときは、読み直しで画面を戻さない
+    if (outbox.length) { flush(); return; } // 送っている途中の操作があるときは、読み直しで画面を戻さない（送り終わると新しい全体が届く）
     try {
       const r = await ClubAPI.load();
       if (r && r.ok) {
+        if (outbox.length) return; // 読んでいる間に押した操作がある
         data = r;
         loadedOnce = true;
         if (typing()) renderLater = true; // 書き終わってから描き直す
@@ -416,6 +491,8 @@
       const shown = posts.slice(0, route.morePosts ? 60 : 8);
       html += `<h2 class="cl-h">みんなの投稿</h2>`;
       if (isMember()) html += `<button class="cl-card cl-compose" data-act="post-new"><span class="cl-compose-in">写真やひとことを投稿…</span><span class="cl-compose-cam">📷</span></button>`;
+      // テーマのある話（Tシャツ・新年会の店など）は、スレッドで続けて話す
+      if (isMember()) html += `<p class="cl-mini cl-thread-hint">テーマのある相談は <button class="cl-link" data-act="open-notice">スレッド</button> へ</p>`;
       html += shown.length ? shown.map(postCard).join('') : '<div class="cl-card cl-muted cl-center">まだ投稿はありません。練習や打ち上げの写真をどうぞ</div>';
       if (posts.length > shown.length) html += `<button class="cl-btn o wide" data-act="more-posts">もっと見る</button>`;
       if (archived.length) html += `<button class="cl-link cl-archived-link" data-act="archived-open">しまった投稿（${archived.length}件）</button>`;
@@ -437,7 +514,7 @@
     const name = (typeof settings === 'object' && settings.noticeName) || '';
     return `<div class="cl-card cl-register">
       <div class="cl-reg-title">メンバー登録をしてください</div>
-      <p>名前を入れると、イベントの出欠・曲えらび・日程・会計係・写真が使えるようになります。前にお知らせで入れた名前でかまいません。</p>
+      <p>名前を入れると、イベントの出欠・曲えらび・日程・会計係・写真が使えるようになります。前にスレッド（お知らせ）で入れた名前でかまいません。</p>
       <label class="cl-field"><span>名前</span><input id="clRegName" maxlength="20" value="${esc(name)}" placeholder="例：石橋"></label>
       <label class="cl-field"><span>楽器（パート）</span><input id="clRegPart" maxlength="20" placeholder="例：トランペット"></label>
       <p class="cl-muted">べつの端末（タブレットなど）で登録ずみなら、同じ名前を入れるとつながります。</p>
@@ -619,8 +696,10 @@
     wrap.innerHTML = `<div class="cl-sheet" role="dialog" aria-label="${esc(title)}"><div class="cl-sheet-hd"><b>${esc(title)}</b><button class="cl-x" data-close aria-label="閉じる">×</button></div><div class="cl-sheet-bd">${body}</div></div>`;
     document.body.appendChild(wrap);
     document.body.style.overflow = 'hidden';
+    // 何か書いたあとは、まわりの暗いところを押しても閉じない（書いたものが消えないように。× で閉じる）
+    wrap.addEventListener('input', () => { wrap._dirty = true; });
     wrap.addEventListener('click', (e) => {
-      if (e.target === wrap || e.target.closest('[data-close]')) closeSheet();
+      if (e.target.closest('[data-close]') || (e.target === wrap && !wrap._dirty)) closeSheet();
     });
     return wrap.querySelector('.cl-sheet-bd');
   }
@@ -698,7 +777,7 @@
     const sections = past
       ? [['album', 'アルバム'], ['program', '曲目・譜割'], ['money', '会計係'], ['attend', '出た人']]
       : [['attend', '出欠'], ['cands', '曲えらび'], ['polls', '日程'], ['program', '曲目・譜割'], ['money', '会計係'], ['album', 'アルバム']];
-    if ((e.notices || []).length) sections.splice(past ? 1 : 0, 0, ['notices', 'お知らせ']);
+    if ((e.notices || []).length) sections.splice(past ? 1 : 0, 0, ['notices', 'スレッド']);
     html += `<nav class="cl-subtabs">${sections.map(([k, l]) => `<a data-jump="${k}">${l}</a>`).join('')}</nav>`;
     html += '<div class="cl-ev-grid">';
     sections.forEach(([k]) => {
@@ -761,9 +840,9 @@
     } catch (err) {}
     const mine = list.filter((n) => e.notices.includes(n.id)).sort((a, b) => b.at - a.at);
     const body = mine.length
-      ? mine.map((n) => `<button class="cl-card cl-notice" data-act="open-notice"><span class="cl-muted">${esc(n.name || 'タカシ')} ・ ${fmtAgo(n.at)}</span><b>${esc(n.title || (n.body || '').slice(0, 40))}</b>${n.title && n.body ? `<span class="cl-notice-body">${esc(n.body.slice(0, 90))}${n.body.length > 90 ? '…' : ''}</span>` : ''}</button>`).join('')
-      : '<div class="cl-card cl-muted">お知らせを開くと、ここに出ます</div>';
-    return sec('notices', 'お知らせ', body);
+      ? mine.map((n) => `<button class="cl-card cl-notice" data-act="open-notice" data-id="${esc(n.id)}"><span class="cl-muted">${esc(n.name || 'タカシ')} ・ ${fmtAgo(n.at)}</span><b>${esc(n.title || (n.body || '').slice(0, 40))}</b>${n.title && n.body ? `<span class="cl-notice-body">${esc(n.body.slice(0, 90))}${n.body.length > 90 ? '…' : ''}</span>` : ''}</button>`).join('')
+      : '<div class="cl-card cl-muted">スレッドを開くと、ここに出ます</div>';
+    return sec('notices', 'スレッド', body);
   }
 
   // 出欠
@@ -1079,6 +1158,13 @@
     });
     sh.querySelector('#clSgSave').addEventListener('click', async () => {
       const arrs = [...sh.querySelectorAll('.cl-arr-row')].map((r) => ({ id: r.dataset.id, name: r.querySelector('.an').value, dur: r.querySelector('.ad').value.replace('：', ':'), score: r.querySelector('.as').checked })).filter((a, i) => a.name || a.dur || a.score || i === 0);
+      // 同じ名前の曲がもうあるときは、足さずにその曲を見せる（二重に入らないように）
+      const same = isNew && ClubCore.songByTitle(S(), sh.querySelector('#clSgTitle').value);
+      if (same) {
+        const sh2 = sheet('もうあります', `<p>「${esc(same.title)}」は、もう曲目リストにあります。</p><p class="cl-mini">編成がちがうときは、その曲を開いて「直す」→「＋ 編成を足す」で足せます。</p><div class="cl-row"><button class="cl-btn y" id="clSameOpen">その曲を開く</button></div>`);
+        sh2.querySelector('#clSameOpen').addEventListener('click', () => openSong(same.id));
+        return;
+      }
       const o = { type: isNew ? 'song-add' : 'song-edit', id: s.id, title: sh.querySelector('#clSgTitle').value, yomi: sh.querySelector('#clSgYomi').value, url: sh.querySelector('#clSgUrl').value, note: sh.querySelector('#clSgNote').value, arrs };
       const r = await act(o, isNew ? '曲目リストに足しました' : '保存しました');
       if (r) {
@@ -1614,8 +1700,12 @@
         break;
       }
       case 'open-notice': {
-        const b = $('openNotice');
-        if (b) b.click();
+        // そのスレッドを開く
+        if (actEl.dataset.id && window.openThreadById) window.openThreadById(actEl.dataset.id);
+        else {
+          const b = $('openNotice');
+          if (b) b.click();
+        }
         break;
       }
       case 'old-album':
@@ -1627,6 +1717,8 @@
 
   // ---------- はじめ ----------
   function init() {
+    // 前に送りきれなかった操作があれば、画面に重ねて出し、送り直す
+    if (outbox.length) data = overlayOutbox(data);
     // お知らせが開いているあいだは、下のタブの「お知らせ」を選んだ形にする
     const nv = $('noticeView');
     if (nv) {
@@ -1664,7 +1756,8 @@
         go({ view: 'events' });
       }
     }
-    refresh();
+    if (outbox.length) flush();
+    else refresh();
     // 通知が届いたら読み直す。イベントの通知を押したら、そのイベントを開く（sw.js）
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener('message', (ev) => {

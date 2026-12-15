@@ -2298,3 +2298,28 @@ button.notice-file:active { background: var(--panel); }
 .notice-thread-toggle.has-new { background: var(--ts-red); color: #FBF6EA; }
 .notice-new-comment { padding: 1px 9px; border-radius: 999px; background: #FDECE6; color: #C8401F; font-size: 11px; font-weight: 500; }
 .notice-item.has-new-comment { border-color: var(--ts-red); box-shadow: inset 0 0 0 1px var(--ts-red); }
+
+/* ---------- スレッド（お知らせを作りかえたもの） ---------- */
+.notice-page.in-thread .notice-owner-bar { display: none !important; }
+.thread-card { cursor: pointer; padding: 14px 16px 12px; }
+.thread-card .notice-item-title { margin-top: 4px; font-size: 18px; font-weight: 600; }
+.thread-preview { margin: 4px 0 0; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-meta { margin: 6px 0 0; font-size: 13px; color: var(--accent-ink, var(--accent)); }
+.thread-back { margin: 0 0 10px; }
+.thread-replies-head { margin: 18px 4px 6px; font-size: 15px; font-weight: 600; }
+.notice-thread.open { margin-top: 0; padding-top: 0; border-top: 0; }
+.notice-comment.mine { background: #eef4f7; }
+.notice-reply-form { flex-direction: column; align-items: stretch; }
+.notice-reply-form textarea { width: 100%; }
+.notice-reply-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.notice-comment .notice-files { margin-top: 6px; }
+.notice-compose-help { margin: 0 0 8px; }
+/* 開発きろく */
+.notice-dev .devlog-day { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--bg); }
+.notice-dev h3 { margin: 0 0 8px; font-size: 15px; }
+.notice-dev ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.notice-dev li { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; line-height: 1.7; }
+.devlog-tag { flex: none; margin-top: 3px; padding: 1px 8px; border-radius: 999px; font-size: 12px; line-height: 1.6; color: #fff; }
+.devlog-tag.dl-new { background: #1450B4; }
+.devlog-tag.dl-fix { background: #2f7d4f; }
+.devlog-tag.dl-change { background: #8a7a2a; }

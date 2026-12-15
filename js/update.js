@@ -10,7 +10,10 @@
     const active = document.activeElement;
     return metronome.isRunning || recorder.isRecording || scalePlayer.isRunning || tuner.isRunning || drone.playing ||
       player.playing || syncHooks.active() ||
-      (active && active.tagName === 'INPUT' && active.type === 'text');
+      (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) ||
+      // 残響の画面で何かを書いている（下から出る入力の欄が開いている）・送っている途中のときも待つ
+      (typeof window.clubBusy === 'function' && window.clubBusy()) ||
+      (typeof window.noticeBusy === 'function' && window.noticeBusy());
   }
 
   async function publishedVersion() {

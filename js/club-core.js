@@ -120,8 +120,38 @@ var ClubCore = (function () {
   // ---------- 操作 ----------
   // actor = { member: メンバーの id（登録した人）, owner: 持ち主（タカシ）か, reader: 端末 }
   // 戻り値：{ ok, error?, id?, notify?: { title, body } }
+  // 同じ操作を二度当てない：アプリは操作ごとに番号（cid）をつけて送る。電波が切れて送り直したときや、
+  // 返事が届かないうちにアプリが閉じて、次に開いたとき送り直したときも、2つにならない
+  var DONE_KEEP = 14 * 86400000;
   function apply(state, op, actor, now, newId) {
     op = obj(op);
+    var cid = str(op.cid, 40);
+    if (!state.done || typeof state.done !== 'object') state.done = {};
+    if (cid && state.done[cid]) return { ok: true, id: state.done[cid].id || undefined, dup: true };
+    var r = applyOp(state, op, actor, now, newId);
+    if (cid && r.ok) {
+      state.done[cid] = { id: r.id || '', at: now };
+      Object.keys(state.done).forEach(function (k) {
+        if (!(now - num(state.done[k].at) < DONE_KEEP)) delete state.done[k];
+      });
+    }
+    return r;
+  }
+
+  // 曲名をくらべるときの形（空白・全角半角・大文字小文字のちがいは同じとみなす）
+  function titleKey(t) {
+    return String(t || '').replace(/[！-～]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[\s　・･!！?？、。,.]/g, '').toLowerCase();
+  }
+  function songByTitle(state, t) {
+    var k = titleKey(t);
+    if (!k) return null;
+    var ids = Object.keys(state.songs);
+    for (var i = 0; i < ids.length; i++) if (titleKey(state.songs[ids[i]].title) === k) return state.songs[ids[i]];
+    return null;
+  }
+
+  function applyOp(state, op, actor, now, newId) {
     actor = obj(actor);
     var type = String(op.type || '');
     var me = actor.member || '';
@@ -178,6 +208,9 @@ var ClubCore = (function () {
       if (type === 'song-add') {
         var t = str(op.title, LIMIT.title);
         if (!t) return fail('title');
+        // 同じ曲名がもうあるときは足さない（編成ちがいは、その曲の「編成を足す」で）
+        var same = songByTitle(state, t);
+        if (same) return { ok: false, error: 'dup-song', id: same.id };
         s = { id: newId(), title: t, yomi: '', arrs: [], want: true, note: '', url: '', files: [], by: me, at: now };
         state.songs[s.id] = s;
       } else {
@@ -555,6 +588,7 @@ var ClubCore = (function () {
   // ・メンバーでない人：お金・出欠・端末の情報は見せない
   function viewFor(state, member, owner) {
     var out = JSON.parse(JSON.stringify(state));
+    delete out.done;
     var isMember = !!(member && state.members[member]);
     Object.keys(out.members).forEach(function (id) {
       delete out.members[id].devices;
@@ -604,5 +638,6 @@ var ClubCore = (function () {
     memberName: memberName,
     memberByDevice: memberByDevice,
     evenShares: evenShares,
+    songByTitle: songByTitle,
   };
 })();

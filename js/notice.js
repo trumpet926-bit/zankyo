@@ -324,45 +324,47 @@
   }
   const newCommentTotal = () => (items || []).reduce((sum, n) => sum + newComments(n).length, 0);
 
-  const openThreads = new Set(); // コメント欄を開いているお知らせ（一覧を出し直しても開いたまま）
-  function commentBox(n) {
+  // ---------- スレッド（テーマごとの話し合い。Teams のスレッドのように、みんなが返信を重ねる） ----------
+  // 一覧：最後に書きこみがあった順に、テーマ・立てた人・返信の数だけを並べる。押すとそのスレッドが開く
+  // 開いたスレッド：最初の書きこみと返信をすべて。返信には写真・ファイルもつけられる
+  let openId = null; // 開いているスレッド
+  const lastAt = (n) => Math.max(n.at || 0, n.edited || 0, ...(n.comments || []).map((c) => c.at || 0));
+  // 書きかけの返信（描き直しても・閉じても消えない）
+  const REPLY_DRAFT_KEY = 'practice-app-thread-drafts';
+  function replyDrafts() {
+    try {
+      return JSON.parse(localStorage.getItem(REPLY_DRAFT_KEY) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveReplyDraft(id, text) {
+    const d = replyDrafts();
+    if (text) d[id] = text;
+    else delete d[id];
+    try {
+      localStorage.setItem(REPLY_DRAFT_KEY, JSON.stringify(d));
+    } catch (e) {}
+  }
+  let replySending = false;
+
+  function replies(n) {
     const comments = n.comments || [];
     const wrap = document.createElement('div');
-    wrap.className = 'notice-thread';
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    const open = openThreads.has(n.id);
-    const fresh = newComments(n).length;
-    // コメントがあれば、太く・朱色の札にして目立たせる。まだ見ていないコメントがあれば、朱で塗りつぶす
-    toggle.className = 'notice-thread-toggle' + (comments.length ? ' has-comments' : '') + (fresh && !open ? ' has-new' : '');
-    toggle.textContent = comments.length
-      ? `💬 コメント ${comments.length}件${fresh && !open ? `（新しい${fresh}件）` : ''}${open ? '' : 'を見る'}`
-      : '💬 コメントする';
-    toggle.setAttribute('aria-expanded', String(open));
-    wrap.appendChild(toggle);
-    toggle.addEventListener('click', () => {
-      if (openThreads.has(n.id)) openThreads.delete(n.id);
-      else {
-        openThreads.add(n.id);
-        markCommentsSeen(n);
-      }
-      const card = wrap.closest('.notice-item');
-      if (card) {
-        card.classList.remove('has-new-comment');
-        const tag = card.querySelector('.notice-new-comment');
-        if (tag) tag.remove();
-      }
-      wrap.replaceWith(commentBox(n));
-    });
-    if (!open) return wrap;
-    if (fresh) markCommentsSeen(n); // 開いたままの欄に新しいコメントが来たときも、見たことにする
-
+    wrap.className = 'notice-thread open';
+    if (newComments(n).length) markCommentsSeen(n);
     const mine = mineCommentIds();
     const list = document.createElement('div');
     list.className = 'notice-comments';
+    if (!comments.length) {
+      const p = document.createElement('p');
+      p.className = 'note small-note';
+      p.textContent = 'まだ返信はありません。';
+      list.appendChild(p);
+    }
     comments.forEach((c) => {
       const item = document.createElement('div');
-      item.className = 'notice-comment';
+      item.className = 'notice-comment' + (mine.has(c.id) ? ' mine' : '');
       const head = document.createElement('div');
       head.className = 'notice-comment-head';
       const who = document.createElement('span');
@@ -373,10 +375,14 @@
       when.textContent = formatDate(c.at);
       head.append(who, when);
       if (isOwner() || mine.has(c.id)) head.appendChild(commentDelete(n, c));
-      const body = document.createElement('p');
-      body.className = 'notice-comment-body';
-      fillWithLinks(body, c.body);
-      item.append(head, body);
+      item.appendChild(head);
+      if (c.body) {
+        const body = document.createElement('p');
+        body.className = 'notice-comment-body';
+        fillWithLinks(body, c.body);
+        item.appendChild(body);
+      }
+      if (c.files && c.files.length) item.appendChild(filesList(c.files));
       list.appendChild(item);
     });
     wrap.appendChild(list);
@@ -384,51 +390,138 @@
     if (!writerName()) {
       const p = document.createElement('p');
       p.className = 'note small-note';
-      p.textContent = 'コメントするには、上でお名前を入れてください。';
+      p.textContent = '返信するには、下でお名前を入れてください。';
       wrap.appendChild(p);
       return wrap;
     }
     const form = document.createElement('form');
-    form.className = 'notice-comment-form';
+    form.className = 'notice-comment-form notice-reply-form';
     const input = document.createElement('textarea');
-    input.rows = 1;
+    input.rows = 2;
     input.maxLength = 500;
-    input.placeholder = 'コメントを書く';
+    input.placeholder = '返信を書く';
+    input.value = replyDrafts()[n.id] || '';
+    const row = document.createElement('div');
+    row.className = 'notice-reply-row';
+    const attach = document.createElement('label');
+    attach.className = 'btn small notice-attach-btn';
+    attach.textContent = '📎 写真・ファイル';
+    const fileIn = document.createElement('input');
+    fileIn.type = 'file';
+    fileIn.multiple = true;
+    fileIn.hidden = true;
+    attach.appendChild(fileIn);
     const send = document.createElement('button');
     send.type = 'submit';
     send.className = 'ens-btn gold';
-    send.textContent = '送る';
+    send.textContent = '返信する';
+    row.append(attach, send);
+    const pickedUl = document.createElement('ul');
+    pickedUl.className = 'notice-files notice-picked';
     const note = document.createElement('p');
     note.className = 'note small-note notice-send-note';
-    form.append(input, send);
+    form.append(input, pickedUl, row);
     wrap.append(form, note);
-    input.addEventListener('input', () => {
+    const grow = () => {
       input.style.height = 'auto';
-      input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+      input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
+    };
+    if (input.value) setTimeout(grow, 0);
+    input.addEventListener('input', () => {
+      grow();
+      saveReplyDraft(n.id, input.value);
     });
+
+    let files = [];
+    const showPicked = () => {
+      pickedUl.innerHTML = '';
+      files.forEach((f, i) => {
+        const li = document.createElement('li');
+        const span = document.createElement('span');
+        span.className = 'notice-file';
+        span.textContent = `${fileIcon(f.type)} ${f.name}（${formatSize(f.size)}）`;
+        const x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'notice-unpick';
+        x.setAttribute('aria-label', `${f.name} を外す`);
+        x.textContent = '×';
+        x.addEventListener('click', () => {
+          files.splice(i, 1);
+          showPicked();
+        });
+        li.append(span, x);
+        pickedUl.appendChild(li);
+      });
+    };
+    fileIn.addEventListener('change', async () => {
+      const chosen = [...fileIn.files];
+      fileIn.value = '';
+      send.disabled = true;
+      const notes = [];
+      for (const original of chosen) {
+        if (files.length >= FILE_COUNT) {
+          notes.push(`つけられるのは${FILE_COUNT}つまでです。`);
+          break;
+        }
+        let f = original;
+        if (/^image\//.test(f.type)) {
+          note.textContent = '写真を小さくしています…';
+          f = await shrinkPhoto(f).catch(() => original);
+        }
+        if (f.size > FILE_MAX) notes.push(`「${f.name}」は大きすぎます（10MBまで）。`);
+        else files.push(f);
+      }
+      note.textContent = [...new Set(notes)].join(' ');
+      send.disabled = false;
+      showPicked();
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (replySending) return; // 2回押しても1回だけ
       const body = input.value.trim();
-      if (!body) return;
+      if (!body && !files.length) return;
+      replySending = true;
       send.disabled = true;
-      note.textContent = '送っています…';
       try {
-        const res = await post({ action: 'notice-comment', notice: n.id, ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), name: writerName(), body });
+        const ids = [];
+        for (let i = 0; i < files.length; i++) {
+          note.textContent = `ファイルを送っています（${i + 1}/${files.length}）…`;
+          const up = await post({ action: 'notice-upload', ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), fileName: files[i].name, mime: files[i].type || 'application/octet-stream', data: await readBase64(files[i]) });
+          if (!up.ok) throw new Error(up.error === 'size' ? 'size' : 'upload');
+          ids.push(up.file.id);
+        }
+        note.textContent = '送っています…';
+        const res = await post({ action: 'notice-comment', notice: n.id, ownerKey: isOwner() ? ownerKey() : undefined, reader: readerId(), name: writerName(), body, files: ids });
         if (!res.ok) {
           note.textContent = res.error === 'wait'
             ? '続けて送るときは、少し待ってからにしてください。'
             : res.error === 'gone'
-              ? 'このお知らせは消されています。'
-              : 'まだ準備中です。タカシの作業が終わると、コメントできるようになります。';
-          send.disabled = false;
+              ? 'このスレッドは消されています。'
+              : res.error === 'empty' && files.length
+                ? '写真だけの返信は、タカシの準備（受け取り口の貼り直し）が終わるとできるようになります。ひとこと添えて送ってください。'
+                : '送れませんでした。もう一度ためしてください。';
           return;
         }
         addMineComment(res.id);
-        n.comments = [...comments, { id: res.id, at: Date.now(), name: writerName(), body }];
+        saveReplyDraft(n.id, '');
+        input.value = '';
+        n.comments = [...comments, { id: res.id, at: Date.now(), name: writerName(), body, files: [] }];
+        if (ids.length && res.files == null) {
+          // 古い受け取り口では写真が返信に付かない
+          alert('文は送れましたが、写真・ファイルはまだ返信に付けられません（タカシの準備待ち）。');
+        }
+        files = [];
         await loadList(true).catch(() => {});
         renderList();
+        const all = document.querySelectorAll('#noticeList .notice-comment');
+        if (all.length) all[all.length - 1].scrollIntoView({ block: 'center' });
       } catch (err) {
-        note.textContent = '送れませんでした。インターネットにつながっているか確認してください。';
+        note.textContent = err && err.message === 'size'
+          ? 'ファイルが大きすぎて送れませんでした（10MBまで）。'
+          : '送れませんでした。電波のよいところで、もう一度「返信する」を押してください（書いた文は残っています）。';
+      } finally {
+        replySending = false;
         send.disabled = false;
       }
     });
@@ -616,16 +709,27 @@
 
   function renderList() {
     const box = $('noticeList');
+    // 返信を書いている途中なら描き直さない（書いたものが消えないように。書きかけは端末にもとってある）
+    const a = document.activeElement;
+    if (a && a.tagName === 'TEXTAREA' && box.contains(a) && a.value) return;
     box.innerHTML = '';
+    const opened = openId ? items.find((x) => x.id === openId) : null;
+    if (openId && !opened) openId = null;
+    $('noticePageNews').classList.toggle('in-thread', !!opened);
+    if (opened) {
+      renderThread(opened, box);
+      return;
+    }
     if (!items.length) {
-      box.innerHTML = '<p class="note notice-empty">お知らせはまだありません。</p>';
+      box.innerHTML = '<p class="note notice-empty">スレッドはまだありません。「＋ 新しいスレッド」で、話したいテーマを立ててください。</p>';
       return;
     }
     const seen = seenIds();
-    const mine = mineIds();
-    items.forEach((n) => {
+    [...items].sort((x, y) => lastAt(y) - lastAt(x)).forEach((n) => {
       const card = document.createElement('article');
-      card.className = 'notice-item' + (!seen.has(seenKey(n)) ? ' fresh' : '');
+      card.className = 'notice-item thread-card' + (!seen.has(seenKey(n)) ? ' fresh' : '');
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
       const head = document.createElement('div');
       head.className = 'notice-item-head';
       const author = document.createElement('span');
@@ -644,45 +748,117 @@
         tag.textContent = n.edited ? '更新' : '新着';
         head.appendChild(tag);
       }
-      const freshComments = openThreads.has(n.id) ? 0 : newComments(n).length;
-      if (freshComments) {
+      const fresh = newComments(n).length;
+      if (fresh) {
         card.classList.add('has-new-comment');
         const tag = document.createElement('span');
         tag.className = 'notice-new-comment';
-        tag.textContent = `💬 新しいコメント ${freshComments}`;
+        tag.textContent = `💬 新しい返信 ${fresh}`;
         head.appendChild(tag);
       }
       card.appendChild(head);
-      if (n.title) {
-        const h = document.createElement('h3');
-        h.className = 'notice-item-title';
-        h.textContent = n.title;
-        card.appendChild(h);
-      }
-      if (n.body) {
-        const p = document.createElement('p');
-        p.className = 'notice-item-body';
-        fillWithLinks(p, n.body);
-        card.appendChild(p);
-      }
-      if (n.files && n.files.length) card.appendChild(filesList(n.files));
-      if (n.edited) {
-        const e = document.createElement('p');
-        e.className = 'notice-edited';
-        e.textContent = `${formatDate(n.edited)} に更新`;
-        card.appendChild(e);
-      }
-      if (isOwner()) card.appendChild(ownerTools(n));
-      else if (mine.has(n.id)) {
-        const wrap = document.createElement('div');
-        wrap.className = 'notice-mine';
-        wrap.appendChild(editButton(n));
-        wrap.appendChild(deleteButton(n));
-        card.appendChild(wrap);
-      }
-      card.appendChild(commentBox(n));
+      const h = document.createElement('h3');
+      h.className = 'notice-item-title';
+      h.textContent = n.title || (n.body || '').split('\n')[0].slice(0, 40) || '（写真）';
+      card.appendChild(h);
+      const cs = n.comments || [];
+      const last = cs[cs.length - 1];
+      const preview = document.createElement('p');
+      preview.className = 'thread-preview';
+      const src = last ? `${last.name}：${last.body || '📎 写真・ファイル'}` : (n.title ? n.body : '');
+      preview.textContent = (src || '').replace(/\s+/g, ' ').slice(0, 70);
+      if (preview.textContent) card.appendChild(preview);
+      const meta = document.createElement('p');
+      meta.className = 'thread-meta';
+      const clips = (n.files || []).length + cs.reduce((s, c) => s + ((c.files || []).length), 0);
+      meta.textContent = `💬 返信 ${cs.length}件${clips ? `　📎 ${clips}` : ''}${last ? `　最後 ${formatDate(last.at)}` : ''}`;
+      card.appendChild(meta);
+      const open = (e) => {
+        if (e.target.closest('.notice-event-tag')) return;
+        openThread(n.id);
+      };
+      card.addEventListener('click', open);
+      card.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(e); });
       box.appendChild(card);
     });
+  }
+
+  function openThread(id) {
+    openId = id;
+    $('noticeCompose').hidden = true;
+    $('noticeSendNote').textContent = '';
+    renderList();
+    const v = $('noticeView');
+    if (v) v.scrollTop = 0;
+  }
+  // イベントの画面などから、決まったスレッドを開く
+  window.openThreadById = async (id) => {
+    await openNotice();
+    if (items.some((x) => x.id === id)) openThread(id);
+  };
+  function closeThread() {
+    openId = null;
+    renderList();
+    const v = $('noticeView');
+    if (v) v.scrollTop = 0;
+  }
+
+  function renderThread(n, box) {
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'btn small thread-back';
+    back.textContent = '← スレッドの一覧';
+    back.addEventListener('click', closeThread);
+    box.appendChild(back);
+    const mine = mineIds();
+    const card = document.createElement('article');
+    card.className = 'notice-item thread-open';
+    const head = document.createElement('div');
+    head.className = 'notice-item-head';
+    const author = document.createElement('span');
+    author.className = 'notice-author';
+    author.textContent = n.name || CONTACT_NAME;
+    head.appendChild(author);
+    const date = document.createElement('span');
+    date.className = 'notice-date';
+    date.textContent = formatDate(n.at);
+    head.appendChild(date);
+    const evTag = eventTag(n);
+    if (evTag) head.appendChild(evTag);
+    card.appendChild(head);
+    if (n.title) {
+      const h = document.createElement('h3');
+      h.className = 'notice-item-title';
+      h.textContent = n.title;
+      card.appendChild(h);
+    }
+    if (n.body) {
+      const p = document.createElement('p');
+      p.className = 'notice-item-body';
+      fillWithLinks(p, n.body);
+      card.appendChild(p);
+    }
+    if (n.files && n.files.length) card.appendChild(filesList(n.files));
+    if (n.edited) {
+      const e = document.createElement('p');
+      e.className = 'notice-edited';
+      e.textContent = `${formatDate(n.edited)} に更新`;
+      card.appendChild(e);
+    }
+    if (isOwner()) card.appendChild(ownerTools(n));
+    else if (mine.has(n.id)) {
+      const wrap = document.createElement('div');
+      wrap.className = 'notice-mine';
+      wrap.appendChild(editButton(n));
+      wrap.appendChild(deleteButton(n));
+      card.appendChild(wrap);
+    }
+    box.appendChild(card);
+    const h2 = document.createElement('h4');
+    h2.className = 'thread-replies-head';
+    h2.textContent = `返信 ${(n.comments || []).length}件`;
+    box.appendChild(h2);
+    box.appendChild(replies(n));
   }
 
   // 消すボタン（2回押すと消える）。持ち主はどれでも、ほかの人は自分が書いたものだけ
@@ -852,7 +1028,7 @@
     if (!pushSupported()) {
       text.textContent = isIos() && !isStandalone()
         ? 'iPhone は、このアプリをホーム画面に追加して開くと、通知を受け取れるようになります。'
-        : 'この端末では、通知を受け取れません。アプリを開いたときに新しいお知らせが出ます。';
+        : 'この端末では、通知を受け取れません。アプリを開いたときに新しい書きこみが出ます。';
       return;
     }
     if (Notification.permission === 'denied') {
@@ -860,10 +1036,10 @@
       return;
     }
     if (Notification.permission === 'granted' && localStorage.getItem(TOKEN_KEY)) {
-      text.textContent = 'この端末は、新しいお知らせを通知で受け取ります。';
+      text.textContent = 'この端末は、スレッドの新しい書きこみを通知で受け取ります。';
       return;
     }
-    text.textContent = '新しいお知らせが届いたら、スマホに通知でお知らせします。';
+    text.textContent = 'スレッドに新しい書きこみがあったら、スマホに通知でお知らせします。';
     button.hidden = false;
   }
 
@@ -920,10 +1096,10 @@
     $('noticeNudge').hidden = !show;
     if (!show) return;
     $('noticeNudgeText').textContent = state === 'ios'
-      ? '残響からの連絡（お知らせ・コメント）は通知で届きます。iPhone は、このアプリをホーム画面に追加して、そこから開くと通知を受け取れます。'
+      ? '残響からの連絡（スレッド・返信）は通知で届きます。iPhone は、このアプリをホーム画面に追加して、そこから開くと通知を受け取れます。'
       : state === 'denied'
-        ? '残響からの連絡（お知らせ・コメント）が通知で届きません。端末の設定で、このアプリ（またはブラウザ）の通知を「許可」にしてください。'
-        : '残響からの連絡（お知らせ・コメント）は通知で届きます。オンにしないと、新しい連絡に気づけません。';
+        ? '残響からの連絡（スレッド・返信）が通知で届きません。端末の設定で、このアプリ（またはブラウザ）の通知を「許可」にしてください。'
+        : '残響からの連絡（スレッド・返信）は通知で届きます。オンにしないと、新しい連絡に気づけません。';
     $('noticeNudgeOn').hidden = state !== 'off';
   }
   $('noticeNudgeOn').addEventListener('click', async () => {
@@ -960,8 +1136,13 @@
   }
 
   // ---------- 開く・閉じる ----------
+  // 新しい版への切りかえ（update.js）は、スレッドを書いている途中・送っている途中は待ってもらう
+  window.noticeBusy = () => replySending || !$('noticeCompose').hidden ||
+    [...document.querySelectorAll('#noticeList textarea')].some((t) => t.value.trim());
+
   async function openNotice() {
     hideIntro();
+    openId = null; // 開くたびにスレッドの一覧から
     $('noticeView').hidden = false;
     document.body.style.overflow = 'hidden';
     renderName();
@@ -988,10 +1169,10 @@
         renderList();
       } catch (e) {
         if (!cached) {
-          $('noticeList').innerHTML = '<p class="note notice-empty">お知らせを読み込めませんでした。インターネットにつながっているか確認してください。</p>';
+          $('noticeList').innerHTML = '<p class="note notice-empty">スレッドを読み込めませんでした。インターネットにつながっているか確認してください。</p>';
           return false;
         }
-        $('noticeSendNote').textContent = 'いまは新しいお知らせを確かめられませんでした。前に読み込んだものを出しています。';
+        $('noticeSendNote').textContent = 'いまは新しい書きこみを確かめられませんでした。前に読み込んだものを出しています。';
         loadFailed = true;
       }
     }
@@ -1106,8 +1287,8 @@
     if (ok && !$('noticeSendNote').textContent) {
       const added = items.filter((n) => !before.has(seenKey(n))).length;
       $('noticeSendNote').textContent = added
-        ? `新しいお知らせが${added}件ありました。`
-        : '確かめました。新しいお知らせはありません。';
+        ? `新しいスレッドが${added}件ありました。`
+        : '確かめました。新しいスレッドはありません。';
     }
   });
 
@@ -1281,6 +1462,7 @@
       }
       addMine(res.id);
       markSeen([res.id]); // 自分が書いたものは「新着」にしない
+      openId = res.id; // 立てたスレッドを開いておく
       await saveEventTag(res.id);
       $('noticeTitleInput').value = '';
       $('noticeBodyInput').value = '';
@@ -1301,15 +1483,23 @@
 
   // お知らせ と 連絡 のページの切り替え
   function showPage(page) {
-    const news = page === 'news';
-    $('noticePageNews').hidden = !news;
-    $('noticePageContact').hidden = news;
-    $('noticeTabNews').classList.toggle('active', news);
-    $('noticeTabContact').classList.toggle('active', !news);
-    $('noticeTabNews').setAttribute('aria-selected', String(news));
-    $('noticeTabContact').setAttribute('aria-selected', String(!news));
+    const pages = { news: 'News', dev: 'Dev', contact: 'Contact' };
+    Object.keys(pages).forEach((k) => {
+      const on = k === page;
+      $('noticePage' + pages[k]).hidden = !on;
+      $('noticeTab' + pages[k]).classList.toggle('active', on);
+      $('noticeTab' + pages[k]).setAttribute('aria-selected', String(on));
+    });
+    if (page === 'dev' && window.renderDevlog) window.renderDevlog($('devlogList'));
+    const v = $('noticeView');
+    if (v) v.scrollTop = 0;
   }
-  $('noticeTabNews').addEventListener('click', () => showPage('news'));
+  $('noticeTabNews').addEventListener('click', () => {
+    // スレッドを開いているときに「スレッド」を押したら、一覧にもどる
+    if (!$('noticePageNews').hidden && openId) closeThread();
+    showPage('news');
+  });
+  $('noticeTabDev').addEventListener('click', () => showPage('dev'));
   $('noticeTabContact').addEventListener('click', () => showPage('contact'));
 
   // 「＋ 書く」で書く欄を開く

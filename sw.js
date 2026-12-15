@@ -30,6 +30,7 @@ const FILES = [
   'js/app.js',
   'js/calib.js',
   'js/edo-faces.js',
+  'js/devlog.js',
   'js/notice.js',
   'js/club-core.js',
   'js/club-api.js',
