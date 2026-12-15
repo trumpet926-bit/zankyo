@@ -48,6 +48,7 @@ const FILES = [
   'js/update.js',
   'icons/logo.png',
   'icons/logo-seal.png',
+  'icons/maestro.png',
   'icons/app-qr.svg',
   'icons/icon-32.png',
   'icons/icon-180.png',

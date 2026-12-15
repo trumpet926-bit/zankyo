@@ -74,7 +74,7 @@ const EDO_ASSIGNED = {};
 function edoAssign(names) {
   Object.keys(EDO_ASSIGNED).forEach((k) => delete EDO_ASSIGNED[k]);
   const used = new Set();
-  [...new Set(names.filter(Boolean))].forEach((name) => {
+  [...new Set(names.filter(Boolean))].filter((name) => !edoIsMaster(name)).forEach((name) => {
     if (used.size >= EDO_PEOPLE.length) return; // 全員ぶん使いきったら、あとはかぶってもよい
     let i = edoHash(name) % EDO_PEOPLE.length;
     while (used.has(i)) i = (i + 1) % EDO_PEOPLE.length;
@@ -94,8 +94,22 @@ function edoColor(c) {
   return EDO_COLORS[c] || c || EDO_COLORS.blue;
 }
 
+// マスター（タカシ）だけは、デイリースコアの「マエストロ・ヌッツォ」の顔
+const EDO_MASTER_NAMES = new Set(['タカシ', 'たかし']);
+// 持ち主の端末（スマホ・タブレット）で使っている名前も、マスターの名前として足す
+function edoAddMasterName(name) {
+  if (name) EDO_MASTER_NAMES.add(String(name).trim());
+}
+function edoIsMaster(name) {
+  return EDO_MASTER_NAMES.has(String(name || '').trim());
+}
+
 let edoSvgCount = 0;
 function edoFaceSvg(name, size = 64) {
+  if (edoIsMaster(name)) {
+    const mid = `edo${++edoSvgCount}`;
+    return `<svg class="edo-face edo-master" viewBox="0 0 64 64" width="${size}" height="${size}" role="img" aria-label="マエストロ・ヌッツォ"><clipPath id="${mid}c"><circle cx="32" cy="32" r="31"/></clipPath><image href="icons/maestro.png" x="0" y="0" width="64" height="64" clip-path="url(#${mid}c)"/><circle cx="32" cy="32" r="31" fill="none" stroke="${EDO_INK}" stroke-width="1.6"/></svg>`;
+  }
   const p = edoPerson(name);
   const id = `edo${++edoSvgCount}`;
   const s = [];

@@ -339,6 +339,11 @@
   const FACE_ORDER_KEY = 'practice-app-face-order'; // メンバー登録の早い順（クラブを読む前でも同じ顔になるように）
   function assignFaces() {
     if (typeof edoAssign !== 'function') return;
+    // 持ち主（タカシ）の端末では、自分の名前をマスター（マエストロの顔）にする
+    if (isOwner() && typeof edoAddMasterName === 'function') {
+      edoAddMasterName(settings.noticeName || CONTACT_NAME);
+      if (window.ClubUI && ClubUI.myName) edoAddMasterName(ClubUI.myName());
+    }
     let members = [];
     if (window.ClubUI && ClubUI.loaded && ClubUI.loaded()) {
       members = ClubUI.memberNames();
