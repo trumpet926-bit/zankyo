@@ -505,6 +505,8 @@
     }
     if (isOwner()) html += `<button class="cl-card cl-share-app" data-act="members"><span class="cl-ask-ic">👥</span><span class="cl-ask-tx">メンバーの一覧（タカシだけ）<small>${Object.keys(st.members).length}人 ・ 名前を直す・二重の登録を消す</small></span><span class="cl-go">›</span></button>`;
     // アプリを人に紹介する（QRコードの画面。前は上の帯にあった）
+    // 開発きろく：アプリをいつ・どう直したか（js/devlog.js）
+    html += `<button class="cl-card cl-share-app" data-act="devlog"><span class="cl-ask-ic">🛠</span><span class="cl-ask-tx">開発きろく<small>アプリをいつ・どう直したか</small></span><span class="cl-go">›</span></button>`;
     html += `<button class="cl-card cl-share-app" data-act="share-app"><span class="cl-ask-ic">📱</span><span class="cl-ask-tx">このアプリを人に紹介する<small>QRコードを見せて、スマホに入れてもらえます</small></span><span class="cl-go">›</span></button>`;
     root.innerHTML = html;
     loadThumbs(root);
@@ -1697,6 +1699,11 @@
       case 'share-app': {
         const b = $('openShare');
         if (b) b.click();
+        break;
+      }
+      case 'devlog': {
+        const sh = sheet('開発きろく', '<p class="cl-mini">残響ノオトを、いつ・どう直したかの記録です。「こうしてほしい」は、スレッドかタカシにどうぞ。</p><div class="notice-dev" id="devlogList"></div>');
+        if (window.renderDevlog) window.renderDevlog(sh.querySelector('#devlogList'));
         break;
       }
       case 'open-notice': {

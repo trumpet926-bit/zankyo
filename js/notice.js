@@ -1483,14 +1483,13 @@
 
   // お知らせ と 連絡 のページの切り替え
   function showPage(page) {
-    const pages = { news: 'News', dev: 'Dev', contact: 'Contact' };
+    const pages = { news: 'News', contact: 'Contact' };
     Object.keys(pages).forEach((k) => {
       const on = k === page;
       $('noticePage' + pages[k]).hidden = !on;
       $('noticeTab' + pages[k]).classList.toggle('active', on);
       $('noticeTab' + pages[k]).setAttribute('aria-selected', String(on));
     });
-    if (page === 'dev' && window.renderDevlog) window.renderDevlog($('devlogList'));
     const v = $('noticeView');
     if (v) v.scrollTop = 0;
   }
@@ -1499,7 +1498,6 @@
     if (!$('noticePageNews').hidden && openId) closeThread();
     showPage('news');
   });
-  $('noticeTabDev').addEventListener('click', () => showPage('dev'));
   $('noticeTabContact').addEventListener('click', () => showPage('contact'));
 
   // 「＋ 書く」で書く欄を開く
