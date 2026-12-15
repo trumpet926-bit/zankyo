@@ -1045,39 +1045,66 @@
     });
     return map;
   }
-  function renderSongs() {
-    const root = $('clubEvents');
-    const played = playedMap();
-    const pick = route.pick ? S().events[route.pick] : null;
-    const q = songQuery.trim().toLowerCase();
-    let songs = Object.values(S().songs).filter((s) => {
+  // 検索用にそろえる：全角／半角、カタカナ／ひらがな、大文字／小文字、空白や「・」のちがいを気にしない
+  function searchKey(t) {
+    let s = String(t || '');
+    try { s = s.normalize('NFKC'); } catch (e) { /* 古い端末はそのまま */ }
+    return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+      .toLowerCase().replace(/[\s・･、。,.!?！？「」『』()（）]/g, '');
+  }
+  function songMatches(s, q) {
+    // 空白で区切った言葉が、全部どこかに入っていればあたり（例：「ずるい トランペット」）
+    const words = String(q || '').split(/[\s　]+/).map(searchKey).filter(Boolean);
+    if (!words.length) return true;
+    const hay = [s.title, s.yomi, ...s.arrs.map((a) => a.name)].map(searchKey).join('\n');
+    return words.every((w) => hay.includes(w));
+  }
+  function songListHtml(played) {
+    const songs = Object.values(S().songs).filter((s) => {
       if (songFilter === 'score' && s.want) return false;
       if (songFilter === 'played' && !played[s.id]) return false;
       if (songFilter === 'want' && !s.want) return false;
-      if (q && !(`${s.title} ${s.yomi} ${s.arrs.map((a) => a.name).join(' ')}`.toLowerCase().includes(q))) return false;
-      return true;
+      return songMatches(s, songQuery);
     });
     songs.sort((a, b) => (a.yomi || a.title).localeCompare(b.yomi || b.title, 'ja'));
+    const list = songs.map((s) => {
+      const p = played[s.id] || [];
+      return `<button class="cl-song-row" data-song="${esc(s.id)}"><span class="cl-song-nm">${esc(s.title)}<small>${esc(s.arrs.map((a) => a.name).filter(Boolean).join(' ／ ') || '編成 未記入')}</small></span>
+        <span class="cl-song-tags">${s.want ? '<span class="cl-tag y">やってみたい</span>' : '<span class="cl-tag">楽譜あり</span>'}${p.length ? `<span class="cl-tag r">${p.length}回</span>` : ''}${s.files.length ? `<span class="cl-tag b">📄${s.files.length}</span>` : ''}</span></button>`;
+    }).join('') || '<div class="cl-muted cl-center">見つかりませんでした</div>';
+    return { list, count: `${songs.length}曲` };
+  }
+  // 一覧と曲数だけを描き直す（検索欄は作り直さない。作り直すと日本語の変換が途中で切れて、ちがう字が入ってしまう）
+  function updateSongList() {
+    const box = $('clSongList');
+    if (!box) return false;
+    const { list, count } = songListHtml(playedMap());
+    box.innerHTML = list;
+    $('clSongCount').textContent = count;
+    return true;
+  }
+  function renderSongs() {
+    const root = $('clubEvents');
+    // 検索欄に書いている最中は、検索欄はそのままにして一覧だけ直す
+    const qa = $('clSongQ');
+    if (qa && document.activeElement === qa && updateSongList()) {
+      root.querySelectorAll('[data-act="song-filter"]').forEach((b) => b.classList.toggle('on', b.dataset.v === songFilter));
+      return;
+    }
+    const pick = route.pick ? S().events[route.pick] : null;
+    const { list, count } = songListHtml(playedMap());
     let html = `<button class="cl-back" data-act="${pick ? 'back-event' : 'back'}">‹ ${pick ? esc(pick.title) + 'にもどる' : 'イベントの一覧'}</button>`;
     html += `<h1 class="cl-title">曲目リスト</h1><p class="cl-muted">持っている曲・やったことがある曲・やってみたい曲の一覧です。${pick ? '<b>出したい曲をたたいてください。</b>' : ''}</p>`;
     html += `<div class="cl-search"><input id="clSongQ" type="search" placeholder="曲名・よみがな・編成でさがす" value="${esc(songQuery)}"></div>`;
     html += `<div class="cl-seg small">${[['all', 'すべて'], ['score', '楽譜あり'], ['played', 'やったことがある'], ['want', 'やってみたい']].map(([k, l]) => `<button class="${songFilter === k ? 'on' : ''}" data-act="song-filter" data-v="${k}">${l}</button>`).join('')}</div>`;
     if (isMember()) html += `<button class="cl-btn o wide cl-new" data-act="song-new">＋ 新しい曲を書く</button>`;
-    html += `<div class="cl-card cl-song-list">${songs.map((s) => {
-      const p = played[s.id] || [];
-      return `<button class="cl-song-row" data-song="${esc(s.id)}"><span class="cl-song-nm">${esc(s.title)}<small>${esc(s.arrs.map((a) => a.name).filter(Boolean).join(' ／ ') || '編成 未記入')}</small></span>
-        <span class="cl-song-tags">${s.want ? '<span class="cl-tag y">やってみたい</span>' : '<span class="cl-tag">楽譜あり</span>'}${p.length ? `<span class="cl-tag r">${p.length}回</span>` : ''}${s.files.length ? `<span class="cl-tag b">📄${s.files.length}</span>` : ''}</span></button>`;
-    }).join('') || '<div class="cl-muted cl-center">見つかりませんでした</div>'}</div>`;
-    html += `<p class="cl-muted cl-center">${songs.length}曲</p>`;
+    html += `<div class="cl-card cl-song-list" id="clSongList">${list}</div>`;
+    html += `<p class="cl-muted cl-center" id="clSongCount">${count}</p>`;
     root.innerHTML = html;
     const qi = $('clSongQ');
     qi.addEventListener('input', () => {
       songQuery = qi.value;
-      const pos = qi.selectionStart;
-      renderSongs();
-      const n = $('clSongQ');
-      n.focus();
-      try { n.setSelectionRange(pos, pos); } catch (e) {}
+      updateSongList();
     });
   }
 
