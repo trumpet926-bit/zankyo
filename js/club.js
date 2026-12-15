@@ -161,7 +161,9 @@
   }
 
   function actQuick(o, okMsg) {
-    o = Object.assign({ cid: newCid() }, o);
+    // 仮の番号（tmp…）は、もう本当の番号がわかっていれば差しかえてから当てる
+    // （新しい曲を足してすぐ「曲を出す」とき、ひとことを書いている間に曲の保存が終わると、仮の番号の曲が見つからなくなっていた）
+    o = Object.assign({ cid: newCid() }, mapIds(o));
     const copy = JSON.parse(JSON.stringify(data.state));
     const r = ClubCore.apply(copy, o, { member: me(), owner: isOwner(), reader: ClubAPI.reader() }, Date.now(), () => 'tmp' + Math.random().toString(36).slice(2, 10));
     if (!r.ok) {
@@ -246,7 +248,7 @@
     busy = true;
     document.body.classList.add('cl-busy');
     try {
-      const r = await ClubAPI.op(o);
+      const r = await ClubAPI.op(mapIds(o));
       if (r && r.state) data = { state: r.state, me: r.me, owner: r.owner, now: r.now };
       if (!r || !r.ok) {
         toast(ERRORS[r && r.error] || 'うまくいきませんでした。もう一度ためしてください。');
