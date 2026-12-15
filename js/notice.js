@@ -328,6 +328,43 @@
   // 一覧：最後に書きこみがあった順に、テーマ・立てた人・返信の数だけを並べる。押すとそのスレッドが開く
   // 開いたスレッド：最初の書きこみと返信をすべて。返信には写真・ファイルもつけられる
   let openId = null; // 開いているスレッド
+  // 名前ごとの色の丸（同じ人はいつも同じ色）
+  const AV_COLORS = ['#1450B4', '#E3B514', '#3E86B0', '#E0603A', '#2F9E6A', '#8B5BC4', '#D9478C', '#1B1D21'];
+  function hashOf(t) {
+    let h = 0;
+    for (const ch of String(t || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return h;
+  }
+  function avatar(name, small) {
+    const a = document.createElement('span');
+    a.className = 'th-av' + (small ? ' sm' : '');
+    const c = AV_COLORS[hashOf(name) % AV_COLORS.length];
+    a.style.background = c;
+    if (c === '#E3B514') a.style.color = '#1B1D21';
+    a.textContent = [...String(name || '？')][0];
+    a.title = name || '';
+    return a;
+  }
+  // 24時間以内の返信が3つ以上なら「盛り上がり中」
+  const isHot = (n) => (n.comments || []).filter((c) => Date.now() - c.at < 86400000).length >= 3;
+
+  // 送れたら、音符がぱっと舞う
+  function celebrate() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div');
+    box.className = 'th-confetti';
+    const marks = ['♪', '♫', '🎺', '✨', '♪', '🎵', '♬', '✨', '♪', '🎉'];
+    marks.forEach((m, i) => {
+      const sp = document.createElement('span');
+      sp.textContent = m;
+      sp.style.left = `${8 + i * 9}%`;
+      sp.style.animationDelay = `${(i % 5) * 0.06}s`;
+      sp.style.color = AV_COLORS[i % AV_COLORS.length];
+      box.appendChild(sp);
+    });
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 1600);
+  }
   const lastAt = (n) => Math.max(n.at || 0, n.edited || 0, ...(n.comments || []).map((c) => c.at || 0));
   // 書きかけの返信（描き直しても・閉じても消えない）
   const REPLY_DRAFT_KEY = 'practice-app-thread-drafts';
@@ -358,13 +395,17 @@
     list.className = 'notice-comments';
     if (!comments.length) {
       const p = document.createElement('p');
-      p.className = 'note small-note';
-      p.textContent = 'まだ返信はありません。';
+      p.className = 'th-empty';
+      p.textContent = 'まだ返信はありません。一番乗りでどうぞ！ 🎺';
       list.appendChild(p);
     }
     comments.forEach((c) => {
+      const row = document.createElement('div');
+      row.className = 'th-row' + (mine.has(c.id) ? ' mine' : '');
+      row.appendChild(avatar(c.name));
       const item = document.createElement('div');
-      item.className = 'notice-comment' + (mine.has(c.id) ? ' mine' : '');
+      item.className = 'notice-comment th-bubble' + (mine.has(c.id) ? ' mine' : '');
+      row.appendChild(item);
       const head = document.createElement('div');
       head.className = 'notice-comment-head';
       const who = document.createElement('span');
@@ -383,7 +424,7 @@
         item.appendChild(body);
       }
       if (c.files && c.files.length) item.appendChild(filesList(c.files));
-      list.appendChild(item);
+      list.appendChild(row);
     });
     wrap.appendChild(list);
 
@@ -399,13 +440,13 @@
     const input = document.createElement('textarea');
     input.rows = 2;
     input.maxLength = 500;
-    input.placeholder = '返信を書く';
+    input.placeholder = 'ひとこと返信しよう…';
     input.value = replyDrafts()[n.id] || '';
     const row = document.createElement('div');
     row.className = 'notice-reply-row';
     const attach = document.createElement('label');
     attach.className = 'btn small notice-attach-btn';
-    attach.textContent = '📎 写真・ファイル';
+    attach.textContent = '📷 写真・ファイル';
     const fileIn = document.createElement('input');
     fileIn.type = 'file';
     fileIn.multiple = true;
@@ -414,7 +455,7 @@
     const send = document.createElement('button');
     send.type = 'submit';
     send.className = 'ens-btn gold';
-    send.textContent = '返信する';
+    send.textContent = '送る ➤';
     row.append(attach, send);
     const pickedUl = document.createElement('ul');
     pickedUl.className = 'notice-files notice-picked';
@@ -512,6 +553,7 @@
           alert('文は送れましたが、写真・ファイルはまだ返信に付けられません（タカシの準備待ち）。');
         }
         files = [];
+        celebrate();
         await loadList(true).catch(() => {});
         renderList();
         const all = document.querySelectorAll('#noticeList .notice-comment');
@@ -727,7 +769,7 @@
     const seen = seenIds();
     [...items].sort((x, y) => lastAt(y) - lastAt(x)).forEach((n) => {
       const card = document.createElement('article');
-      card.className = 'notice-item thread-card' + (!seen.has(seenKey(n)) ? ' fresh' : '');
+      card.className = 'notice-item thread-card th-c' + (hashOf(n.id) % 4) + (!seen.has(seenKey(n)) ? ' fresh' : '') + (isHot(n) ? ' hot' : '');
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       const head = document.createElement('div');
@@ -756,6 +798,12 @@
         tag.textContent = `💬 新しい返信 ${fresh}`;
         head.appendChild(tag);
       }
+      if (isHot(n)) {
+        const hot = document.createElement('span');
+        hot.className = 'th-hot';
+        hot.textContent = '🔥 盛り上がり中';
+        head.appendChild(hot);
+      }
       card.appendChild(head);
       const h = document.createElement('h3');
       h.className = 'notice-item-title';
@@ -771,8 +819,22 @@
       const meta = document.createElement('p');
       meta.className = 'thread-meta';
       const clips = (n.files || []).length + cs.reduce((s, c) => s + ((c.files || []).length), 0);
-      meta.textContent = `💬 返信 ${cs.length}件${clips ? `　📎 ${clips}` : ''}${last ? `　最後 ${formatDate(last.at)}` : ''}`;
-      card.appendChild(meta);
+      meta.textContent = `💬 ${cs.length}${clips ? `　📷 ${clips}` : ''}${last ? `　${formatDate(last.at)}` : ''}`;
+      // 話している人たち（色の丸を重ねて）
+      const foot = document.createElement('div');
+      foot.className = 'th-foot';
+      const people = document.createElement('span');
+      people.className = 'th-people';
+      const names = [...new Set([n.name || CONTACT_NAME, ...cs.map((c) => c.name)])];
+      names.slice(0, 6).forEach((nm) => people.appendChild(avatar(nm, true)));
+      if (names.length > 6) {
+        const more = document.createElement('span');
+        more.className = 'th-more';
+        more.textContent = `+${names.length - 6}`;
+        people.appendChild(more);
+      }
+      foot.append(people, meta);
+      card.appendChild(foot);
       const open = (e) => {
         if (e.target.closest('.notice-event-tag')) return;
         openThread(n.id);
@@ -812,9 +874,10 @@
     box.appendChild(back);
     const mine = mineIds();
     const card = document.createElement('article');
-    card.className = 'notice-item thread-open';
+    card.className = 'notice-item thread-open th-c' + (hashOf(n.id) % 4);
     const head = document.createElement('div');
     head.className = 'notice-item-head';
+    head.appendChild(avatar(n.name || CONTACT_NAME, true));
     const author = document.createElement('span');
     author.className = 'notice-author';
     author.textContent = n.name || CONTACT_NAME;
@@ -856,7 +919,7 @@
     box.appendChild(card);
     const h2 = document.createElement('h4');
     h2.className = 'thread-replies-head';
-    h2.textContent = `返信 ${(n.comments || []).length}件`;
+    h2.textContent = `💬 返信 ${(n.comments || []).length}件`;
     box.appendChild(h2);
     box.appendChild(replies(n));
   }
@@ -1481,24 +1544,11 @@
     $('noticeSend').disabled = false;
   });
 
-  // お知らせ と 連絡 のページの切り替え
-  function showPage(page) {
-    const pages = { news: 'News', contact: 'Contact' };
-    Object.keys(pages).forEach((k) => {
-      const on = k === page;
-      $('noticePage' + pages[k]).hidden = !on;
-      $('noticeTab' + pages[k]).classList.toggle('active', on);
-      $('noticeTab' + pages[k]).setAttribute('aria-selected', String(on));
-    });
+  // スレッドの画面を上から見せる（前は「タカシに連絡」との切り替えだった。連絡はホームのいちばん下へ）
+  function showPage() {
     const v = $('noticeView');
     if (v) v.scrollTop = 0;
   }
-  $('noticeTabNews').addEventListener('click', () => {
-    // スレッドを開いているときに「スレッド」を押したら、一覧にもどる
-    if (!$('noticePageNews').hidden && openId) closeThread();
-    showPage('news');
-  });
-  $('noticeTabContact').addEventListener('click', () => showPage('contact'));
 
   // 「＋ 書く」で書く欄を開く
   $('noticeWrite').addEventListener('click', () => {
@@ -1623,17 +1673,8 @@
     }
   });
 
-  // 持ち主への連絡（SMS。相手の端末が対応していれば RCS になる）
-  $('noticeContactLabel').textContent = `${CONTACT_NAME}に連絡する`;
-  $('noticeSms').href = `sms:${CONTACT_SMS}`;
-  $('noticeSmsNumber').textContent = CONTACT_SMS.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3');
-  // メール（スマホのメールアプリが開く。件名に「残響」と名前を入れておく）
-  $('noticeMailAddress').textContent = CONTACT_MAIL;
-  $('noticeMail').addEventListener('click', () => {
-    const who = settings.noticeName ? `（${settings.noticeName}）` : '';
-    $('noticeMail').href = `mailto:${CONTACT_MAIL}?subject=${encodeURIComponent('【残響】' + who)}`;
-  });
-  $('noticeMail').href = `mailto:${CONTACT_MAIL}?subject=${encodeURIComponent('【残響】')}`;
+  // 持ち主への連絡（ホームのいちばん下の「タカシに連絡」で使う。club.js）
+  window.ZANKYO_CONTACT = { name: CONTACT_NAME, sms: CONTACT_SMS, mail: CONTACT_MAIL };
 
   // 通知を押して開いたとき（?notice=1）は、すぐにお知らせを出す
   if (new URLSearchParams(location.search).get('notice')) {

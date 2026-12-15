@@ -769,10 +769,13 @@
   <div class="share-view notice-view" id="noticeView" hidden>
     <button class="zk-close" id="closeNotice" aria-label="閉じる">×</button>
     <div class="notice-inner">
-      <!-- お知らせ と 連絡 は別のページ（上の切り替えで移る） -->
-      <div class="notice-tabs" role="tablist">
-        <button class="notice-tab active" id="noticeTabNews" role="tab" aria-selected="true">スレッド</button>
-        <button class="notice-tab" id="noticeTabContact" role="tab" aria-selected="false">タカシに連絡</button>
+      <!-- スレッドの見出し（にぎやかに） -->
+      <div class="th-hero" aria-hidden="false">
+        <span class="th-burst th-burst-a" aria-hidden="true"></span>
+        <span class="th-burst th-burst-b" aria-hidden="true"></span>
+        <span class="th-notes" aria-hidden="true">♪ ♫ ♪</span>
+        <h2 class="th-hero-title">スレッド</h2>
+        <p class="th-hero-sub">テーマを立てて、みんなでワイワイ話そう！</p>
       </div>
 
       <section class="notice-page" id="noticePageNews">
@@ -821,17 +824,6 @@
         </div>
       </section>
 
-      <section class="notice-page notice-contact" id="noticePageContact" hidden>
-        <div class="notice-contact-card">
-          <img src="icons/logo-seal.png" alt="" class="notice-contact-seal">
-          <h2 id="noticeContactLabel"></h2>
-          <p>SMS（ショートメッセージ）か、メールでご連絡ください。<br>SMS は、スマホが対応していれば自動で RCS になります。</p>
-          <a class="ens-btn gold notice-sms" id="noticeSms" href="#">SMS で送る</a>
-          <p class="notice-number" id="noticeSmsNumber"></p>
-          <a class="ens-btn outline notice-sms" id="noticeMail" href="#">メールで送る</a>
-          <p class="notice-mail" id="noticeMailAddress"></p>
-        </div>
-      </section>
     </div>
   </div>
 

@@ -2323,3 +2323,80 @@ button.notice-file:active { background: var(--panel); }
 .devlog-tag.dl-new { background: #1450B4; }
 .devlog-tag.dl-fix { background: #2f7d4f; }
 .devlog-tag.dl-change { background: #8a7a2a; }
+
+/* ---------- スレッド：にぎやかに（2026-12-15 タカシさん「テンション上がる系」） ---------- */
+.notice-view { background: linear-gradient(180deg, #DCEBF5 0, #F4F8FB 260px, var(--bg) 520px); }
+.th-hero { position: relative; overflow: hidden; margin-right: 44px; padding: 18px 20px 16px; border-radius: 26px; color: #fff;
+  background: linear-gradient(120deg, #1450B4 0%, #2C6FD1 55%, #3E86B0 100%); box-shadow: 0 8px 22px rgba(20, 80, 180, 0.28); }
+.th-hero-title { position: relative; margin: 0; font-size: 30px; font-weight: 800; letter-spacing: 0.08em; }
+.th-hero-sub { position: relative; margin: 4px 0 0; font-size: 14px; opacity: 0.95; }
+.th-burst { position: absolute; border-radius: 50%; }
+.th-burst-a { right: -26px; top: -30px; width: 120px; height: 120px; background: #E3B514; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: th-spin 14s linear infinite; }
+.th-burst-b { right: 70px; bottom: -36px; width: 70px; height: 70px; background: rgba(255,255,255,0.18); }
+.th-notes { position: absolute; right: 26px; bottom: 10px; font-size: 20px; color: #FFE27A; letter-spacing: 6px; animation: th-bob 2.4s ease-in-out infinite; }
+@keyframes th-spin { to { transform: rotate(360deg); } }
+@keyframes th-bob { 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .th-burst-a, .th-notes { animation: none; } }
+
+.notice-write { background: linear-gradient(120deg, #E3B514, #F2CB3B) !important; color: #1B1D21 !important; font-weight: 700; box-shadow: 0 4px 12px rgba(227, 181, 20, 0.45); }
+
+/* 一覧のカード：左に色の帯、ふわっと浮く */
+.thread-card { position: relative; border: 0 !important; background: #fff !important; border-radius: 22px; padding: 14px 16px 12px 22px;
+  box-shadow: 0 3px 12px rgba(27, 29, 33, 0.08); transition: transform 0.12s, box-shadow 0.12s; }
+.thread-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; border-radius: 22px 0 0 22px; background: var(--th-col, #1450B4); }
+.thread-card:active { transform: scale(0.98); }
+.th-c0 { --th-col: #1450B4; --th-soft: #E4ECFA; }
+.th-c1 { --th-col: #E3B514; --th-soft: #FBF2D2; }
+.th-c2 { --th-col: #3E86B0; --th-soft: #E1EFF6; }
+.th-c3 { --th-col: #E0603A; --th-soft: #FBE6DF; }
+.thread-card .notice-item-title { font-size: 19px; font-weight: 800; color: #1B1D21; }
+.thread-card.fresh { box-shadow: 0 0 0 2px #E3B514, 0 4px 14px rgba(227, 181, 20, 0.35); }
+.thread-card.has-new-comment { box-shadow: 0 0 0 2px #E0603A, 0 4px 14px rgba(224, 96, 58, 0.3); }
+.thread-card.hot { background: linear-gradient(135deg, #fff 60%, #FFF1E6) !important; }
+.th-hot { padding: 2px 9px; border-radius: 999px; background: linear-gradient(90deg, #E0603A, #F29A3B); color: #fff; font-size: 12px; font-weight: 700; animation: th-pulse 1.6s ease-in-out infinite; }
+@keyframes th-pulse { 50% { transform: scale(1.06); } }
+.th-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.th-foot .thread-meta { margin: 0; font-weight: 600; color: var(--th-col, #1450B4); }
+.th-people { display: inline-flex; align-items: center; }
+.th-people .th-av { margin-left: -7px; box-shadow: 0 0 0 2px #fff; }
+.th-people .th-av:first-child { margin-left: 0; }
+.th-more { margin-left: 4px; font-size: 12px; color: var(--muted); }
+
+/* 色の丸（名前の頭文字） */
+.th-av { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-size: 15px; font-weight: 700; line-height: 1; }
+.th-av.sm { width: 26px; height: 26px; font-size: 12px; }
+.notice-item-head .th-av { margin-right: -2px; }
+
+/* 開いたスレッド：テーマを大きく、色の面で */
+.thread-open { border: 0 !important; background: var(--th-soft, #E4ECFA) !important; border-radius: 24px; box-shadow: inset 6px 0 0 var(--th-col, #1450B4); }
+.thread-open .notice-item-title { font-size: 23px; font-weight: 800; color: #1B1D21; }
+.thread-back { border-radius: 999px; background: #fff; font-weight: 600; }
+.thread-replies-head { font-size: 16px; color: #1450B4; }
+
+/* 返信：チャットのふきだし。自分の返信は右に青で */
+.th-row { display: flex; align-items: flex-end; gap: 8px; }
+.th-row.mine { flex-direction: row-reverse; }
+.th-row.mine > .th-av { display: none; }
+.th-bubble { max-width: 82%; background: #fff !important; border-radius: 18px 18px 18px 6px !important; box-shadow: 0 2px 8px rgba(27, 29, 33, 0.07); }
+.th-bubble.mine { background: linear-gradient(135deg, #1450B4, #2C6FD1) !important; color: #fff; border-radius: 18px 18px 6px 18px !important; }
+.th-bubble.mine .notice-author, .th-bubble.mine .notice-date, .th-bubble.mine .notice-comment-del { color: rgba(255,255,255,0.85); }
+.th-bubble.mine .notice-link { color: #FFE27A; }
+.th-bubble.mine .notice-file { background: rgba(255,255,255,0.95); color: #1B1D21; }
+.th-empty { margin: 4px 0; padding: 14px; text-align: center; border: 2px dashed #C9D8E6; border-radius: 18px; color: #3E86B0; font-weight: 600; }
+
+/* 返信の欄 */
+.notice-reply-form { margin-top: 14px; padding: 10px; border-radius: 22px; background: #fff; box-shadow: 0 3px 12px rgba(20, 80, 180, 0.12); }
+.notice-reply-form textarea { border: 0 !important; background: #F1F5F9 !important; border-radius: 16px !important; }
+.notice-reply-row .ens-btn { background: linear-gradient(120deg, #1450B4, #2C6FD1) !important; color: #fff !important; font-weight: 700; padding: 10px 22px; }
+
+/* 送れたときの音符 */
+.th-confetti { position: fixed; inset: 0; pointer-events: none; z-index: 200; }
+.th-confetti span { position: absolute; bottom: 120px; font-size: 26px; animation: th-fly 1.4s ease-out forwards; }
+@keyframes th-fly { 0% { transform: translateY(0) scale(0.6); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-55vh) rotate(25deg) scale(1.2); opacity: 0; } }
+
+@media (min-width: 900px) { .th-hero { max-width: 1056px; margin-right: 0; width: 100%; justify-self: center; } }
+a.cl-btn { text-decoration: none; }
+.thread-card .notice-item-head, .thread-open .notice-item-head { flex-wrap: wrap; row-gap: 4px; }
+.thread-card .notice-author, .thread-card .notice-date, .th-hot, .notice-new-comment, .notice-new { white-space: nowrap; }
+.th-notes { right: auto; left: 150px; top: 14px; bottom: auto; font-size: 18px; }
+.th-hero-sub { max-width: 75%; }

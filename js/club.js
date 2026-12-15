@@ -505,6 +505,8 @@
     }
     if (isOwner()) html += `<button class="cl-card cl-share-app" data-act="members"><span class="cl-ask-ic">👥</span><span class="cl-ask-tx">メンバーの一覧（タカシだけ）<small>${Object.keys(st.members).length}人 ・ 名前を直す・二重の登録を消す</small></span><span class="cl-go">›</span></button>`;
     // アプリを人に紹介する（QRコードの画面。前は上の帯にあった）
+    // タカシに連絡（SMS・メール。前はスレッドの画面にあった）
+    html += `<button class="cl-card cl-share-app" data-act="contact"><span class="cl-ask-ic">✉️</span><span class="cl-ask-tx">タカシに連絡<small>SMS かメールで、タカシに直接</small></span><span class="cl-go">›</span></button>`;
     // 開発きろく：アプリをいつ・どう直したか（js/devlog.js）
     html += `<button class="cl-card cl-share-app" data-act="devlog"><span class="cl-ask-ic">🛠</span><span class="cl-ask-tx">開発きろく<small>アプリをいつ・どう直したか</small></span><span class="cl-go">›</span></button>`;
     html += `<button class="cl-card cl-share-app" data-act="share-app"><span class="cl-ask-ic">📱</span><span class="cl-ask-tx">このアプリを人に紹介する<small>QRコードを見せて、スマホに入れてもらえます</small></span><span class="cl-go">›</span></button>`;
@@ -1699,6 +1701,17 @@
       case 'share-app': {
         const b = $('openShare');
         if (b) b.click();
+        break;
+      }
+      case 'contact': {
+        const c = window.ZANKYO_CONTACT || { name: 'タカシ', sms: '', mail: '' };
+        const who = (typeof settings === 'object' && settings.noticeName) ? `（${settings.noticeName}）` : '';
+        const tel = c.sms.replace(/^(\d{3})(\d{4})(\d{4})$/, '$1-$2-$3');
+        sheet(`${c.name}に連絡`, `<div class="cl-contact">
+          <p>SMS（ショートメッセージ）か、メールでどうぞ。SMS は、スマホが対応していれば自動で RCS になります。</p>
+          <a class="cl-btn y wide" href="sms:${esc(c.sms)}">💬 SMS で送る</a><p class="cl-mini cl-center">${esc(tel)}</p>
+          <a class="cl-btn o wide" href="mailto:${esc(c.mail)}?subject=${encodeURIComponent('【残響】' + who)}">✉️ メールで送る</a><p class="cl-mini cl-center">${esc(c.mail)}</p>
+          <p class="cl-mini">みんなに関わる話は、スレッドに書くとみんなに届きます。</p></div>`);
         break;
       }
       case 'devlog': {
