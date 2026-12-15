@@ -333,6 +333,7 @@
 
   // ---------- 描く ----------
   function render() {
+    syncNoticeName();
     // 書きかけの「ひとこと」（日程調整）を描き直しても残す
     const notes = {};
     document.querySelectorAll('[data-poll] .cl-poll-note').forEach((i) => { notes[i.closest('[data-poll]').dataset.poll] = i.value; });
@@ -1494,7 +1495,27 @@
   function openEvent(id) {
     go({ view: 'event', id });
   }
-  window.ClubUI = { attachRecording, refresh, isMember, eventOfNotice, tagChoices, tagNotice, openEvent };
+  // スレッドの名前を、メンバー登録の名前にそろえる（名前は1つ。メンバーの名前がもと）
+  const myMemberName = () => (isMember() ? S().members[me()].name : '');
+  function syncNoticeName() {
+    const nm = myMemberName();
+    if (nm && typeof settings === 'object' && settings.noticeName !== nm) {
+      settings.noticeName = nm;
+      if (typeof saveSettings === 'function') saveSettings(settings);
+    }
+  }
+  // スレッドで名前を変えたとき：メンバーの名前もいっしょに変える
+  async function renameMe(name) {
+    if (!isMember() || name === myMemberName()) return true;
+    if (Object.values(S().members).some((x) => x.id !== me() && x.name === name)) {
+      toast(`「${name}」はもう登録されています。べつの名前にしてください`);
+      return false;
+    }
+    return !!(await act({ type: 'member-edit', id: me(), name }, '名前を変えました'));
+  }
+  // メンバー登録の早い順の名前（顔のキャラクターを、かぶらないように割りあてる順）
+  const memberNames = () => Object.values(S().members).sort((a, b) => (a.at || 0) - (b.at || 0)).map((m) => m.name);
+  window.ClubUI = { attachRecording, refresh, isMember, eventOfNotice, tagChoices, tagNotice, openEvent, myName: myMemberName, renameMe, memberNames, loaded: () => !!(data && data.state) };
 
   // ---------- 残響のページ（ロゴを5回）：終わったイベントを年表に ----------
   window.renderZankyoTimeline = function () {

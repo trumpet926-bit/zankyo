@@ -2401,6 +2401,10 @@ a.cl-btn { text-decoration: none; }
 .th-notes { right: auto; left: 150px; top: 14px; bottom: auto; font-size: 18px; }
 .th-hero-sub { max-width: 75%; }
 
+/* スレッドの顔アイコン：江戸のキャラクター（頭文字の丸のかわり） */
+.th-av.face { background: none !important; overflow: hidden; }
+.th-av.face .edo-face { display: block; width: 100%; height: 100%; }
+
 /* スレッドの一覧が横に伸びないように：1行プレビューが長くても、枠は画面の幅より広がらない（2026-12-15） */
 .notice-inner, .notice-page, .notice-list, .notice-comments { grid-template-columns: minmax(0, 1fr); }
 .notice-inner > *, .notice-page > *, .notice-list > * { min-width: 0; }

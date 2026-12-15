@@ -62,12 +62,32 @@ const EDO_PEOPLE = [
   { name: 'お竹', role: 'かぐや姫', sex: 'f', hair: 'hime', kimono: 'red', pattern: 'flower', bg: 'moon', prop: 'bamboo' },
 ];
 
-function edoPerson(name) {
-  const found = EDO_PEOPLE.find((p) => p.name === name);
-  if (found) return found;
+function edoHash(name) {
   let h = 0;
   for (const ch of String(name || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-  return EDO_PEOPLE[h % EDO_PEOPLE.length];
+  return h;
+}
+
+// 人ごとに決まったキャラクター（ほかの人とかぶらないように割りあてたもの）
+const EDO_ASSIGNED = {};
+// names は、先に来た人から順（メンバー登録の早い順など）。先の人のキャラクターは、あとから人が増えても変わらない
+function edoAssign(names) {
+  Object.keys(EDO_ASSIGNED).forEach((k) => delete EDO_ASSIGNED[k]);
+  const used = new Set();
+  [...new Set(names.filter(Boolean))].forEach((name) => {
+    if (used.size >= EDO_PEOPLE.length) return; // 全員ぶん使いきったら、あとはかぶってもよい
+    let i = edoHash(name) % EDO_PEOPLE.length;
+    while (used.has(i)) i = (i + 1) % EDO_PEOPLE.length;
+    used.add(i);
+    EDO_ASSIGNED[name] = EDO_PEOPLE[i];
+  });
+}
+
+function edoPerson(name) {
+  if (EDO_ASSIGNED[name]) return EDO_ASSIGNED[name];
+  const found = EDO_PEOPLE.find((p) => p.name === name);
+  if (found) return found;
+  return EDO_PEOPLE[edoHash(name) % EDO_PEOPLE.length];
 }
 
 function edoColor(c) {

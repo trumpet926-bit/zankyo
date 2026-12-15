@@ -335,14 +335,39 @@
     for (const ch of String(t || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
     return h;
   }
+  // 人ごとの顔：江戸のキャラクター（edo-faces.js）。頭文字だと「日野」と「ひろみ」のように重なるので、顔で見分ける
+  const FACE_ORDER_KEY = 'practice-app-face-order'; // メンバー登録の早い順（クラブを読む前でも同じ顔になるように）
+  function assignFaces() {
+    if (typeof edoAssign !== 'function') return;
+    let members = [];
+    if (window.ClubUI && ClubUI.loaded && ClubUI.loaded()) {
+      members = ClubUI.memberNames();
+      try { localStorage.setItem(FACE_ORDER_KEY, JSON.stringify(members)); } catch (e) { /* とっておけなくてもよい */ }
+    } else {
+      try { members = JSON.parse(localStorage.getItem(FACE_ORDER_KEY) || '[]') || []; } catch (e) { members = []; }
+    }
+    // メンバーでない名前（古い書きこみの名前など）は、初めて書いた順にあとから
+    const others = [];
+    items.forEach((n) => {
+      others.push({ name: n.name || CONTACT_NAME, at: n.at || 0 });
+      (n.comments || []).forEach((c) => others.push({ name: c.name, at: c.at || 0 }));
+    });
+    others.sort((x, y) => x.at - y.at);
+    edoAssign([...members, ...others.map((o) => o.name)]);
+  }
   function avatar(name, small) {
     const a = document.createElement('span');
     a.className = 'th-av' + (small ? ' sm' : '');
+    a.title = name || '';
+    if (typeof edoFaceSvg === 'function') {
+      a.classList.add('face');
+      a.innerHTML = edoFaceSvg(name || '？', small ? 26 : 34);
+      return a;
+    }
     const c = AV_COLORS[hashOf(name) % AV_COLORS.length];
     a.style.background = c;
     if (c === '#E3B514') a.style.color = '#1B1D21';
     a.textContent = [...String(name || '？')][0];
-    a.title = name || '';
     return a;
   }
   // 24時間以内の返信が3つ以上なら「盛り上がり中」
@@ -755,6 +780,7 @@
     const a = document.activeElement;
     if (a && a.tagName === 'TEXTAREA' && box.contains(a) && a.value) return;
     box.innerHTML = '';
+    assignFaces();
     const opened = openId ? items.find((x) => x.id === openId) : null;
     if (openId && !opened) openId = null;
     $('noticePageNews').classList.toggle('in-thread', !!opened);
@@ -1321,6 +1347,8 @@
     e.preventDefault();
     const name = $('noticeNameInput').value.trim().slice(0, 20);
     if (!name) return;
+    // メンバー登録している人は、メンバーの名前もいっしょに変える（イベントの出欠などと同じ名前になるように）
+    if (window.ClubUI && ClubUI.renameMe && !(await ClubUI.renameMe(name))) return;
     settings.noticeName = name;
     saveSettings(settings);
     renderName();
