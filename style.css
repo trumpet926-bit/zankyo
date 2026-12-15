@@ -2400,3 +2400,8 @@ a.cl-btn { text-decoration: none; }
 .thread-card .notice-author, .thread-card .notice-date, .th-hot, .notice-new-comment, .notice-new { white-space: nowrap; }
 .th-notes { right: auto; left: 150px; top: 14px; bottom: auto; font-size: 18px; }
 .th-hero-sub { max-width: 75%; }
+
+/* スレッドの一覧が横に伸びないように：1行プレビューが長くても、枠は画面の幅より広がらない（2026-12-15） */
+.notice-inner, .notice-page, .notice-list, .notice-comments { grid-template-columns: minmax(0, 1fr); }
+.notice-inner > *, .notice-page > *, .notice-list > * { min-width: 0; }
+.th-foot .thread-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
