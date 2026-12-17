@@ -7,41 +7,6 @@
   const isAndroid = /Android/.test(ua);
   const isInAppBrowser = /\bLine\//i.test(ua) || /FBAN|FBAV|Instagram/.test(ua);
   const DISMISS_KEY = 'practice-app-install-dismissed';
-  const isSamsung = /SamsungBrowser/.test(ua);
-  const appUrl = new URL('./', location.href).href; // 例 https://trumpet926-bit.github.io/zankyo/
-  const reinstallUrl = appUrl + '?reinstall=1';
-  const isReinstall = /[?&]reinstall=1/.test(location.search);
-
-  // ---------- 入れ直しの手伝い（アイコンを新しくする） ----------
-  // アプリの中（ホーム画面から開いたとき）：ブラウザで残響ノオトを開いておく → 古いアイコンを消す → ブラウザに戻って入れる
-  // 先にブラウザで開いておくので、消したあとに「アドレスがわからない」にならない
-  function browserLink() {
-    if (isIOS) return 'x-safari-' + reinstallUrl; // iPhone：Safari で開く
-    const u = new URL(reinstallUrl);
-    const pkg = isSamsung ? 'com.sec.android.app.sbrowser' : 'com.android.chrome';
-    return `intent://${u.host}${u.pathname}${u.search}#Intent;scheme=https;package=${pkg};end`;
-  }
-  const browserName = isIOS ? 'Safari' : (isSamsung ? 'Samsung Internet' : 'Chrome');
-  window.ZankyoReinstall = {
-    available: () => isStandalone && (isIOS || isAndroid),
-    sheetHtml() {
-      const steps = isIOS
-        ? `<li>下のボタンで、<b>Safari</b> に残響ノオトを開いておく</li>
-           <li>ホーム画面の残響ノオトを長押し →「<b>Appを削除</b>」</li>
-           <li>Safari に戻って、<b>共有ボタン</b>（□に↑）→「<b>ホーム画面に追加</b>」</li>`
-        : `<li>下のボタンで、<b>${browserName}</b> に残響ノオトを開いておく</li>
-           <li>ホーム画面の残響ノオトのアイコンを長押し →「<b>アンインストール</b>」（または「削除」）</li>
-           <li>${browserName} に戻って、「<b>アプリとして入れる</b>」を押す</li>`;
-      const note = isIOS
-        ? '<p class="cl-mini">※ iPhone は、入れ直すとこのスマホの中のもの（メンバー登録・録音など）が消えます。入れ直したら、メンバー登録で前と同じ名前を入れればつながります。残したい録音は先に保存してください。</p>'
-        : '<p class="cl-mini">メンバー登録や書きかけはブラウザの中に残るので、消えません。通知の許可だけ、もう一度聞かれることがあります（「許可」を押してください）。</p>';
-      return `<p>古いアイコンのままでも、中身はいつも最新です。気になる人だけどうぞ。</p>
-        <ol class="cl-reinstall-steps">${steps}</ol>
-        <a class="cl-btn y wide" href="${browserLink()}">🌐 ${browserName} で残響ノオトを開いておく</a>
-        ${note}
-        <p class="cl-mini">もしアドレスがわからなくなったら：<br><b>${appUrl.replace(/^https:\/\//, '')}</b><br>（タカシに聞いてもOK）</p>`;
-    },
-  };
 
   // お試し版（/preview/）では、ホーム画面への追加やファイルの保存はしない（本物のアプリとまざらないように）
   if (/\/preview\//.test(location.pathname)) return;
@@ -116,11 +81,6 @@
     return;
   }
 
-  if (isReinstall) {
-    showReinstallGuide();
-    return;
-  }
-
   if (dismissed()) return;
 
   if (isIOS) {
@@ -132,46 +92,6 @@
       '<li><b>「ホーム画面に追加」</b>を選ぶ（見当たらないときは下にスクロール）</li>' +
       '<li>右上の <b>「追加」</b>を押す</li></ol>');
     return;
-  }
-
-  function showReinstallGuide() {
-    if (isIOS) {
-      show('アイコンを新しくする（入れ直し）',
-        '<ol><li>ホーム画面の古い残響ノオトを長押しして「<b>Appを削除</b>」</li>' +
-        '<li>ここに戻って、<b>共有ボタン</b>（□に↑）→「<b>ホーム画面に追加</b>」→「<b>追加</b>」</li></ol>' +
-        '入れたら、メンバー登録で前と同じ名前を入れてください。');
-      return;
-    }
-    let ev = null;
-    show('アイコンを新しくする（入れ直し）',
-      '<ol><li>ホーム画面の古い残響ノオトのアイコンを長押しして「<b>アンインストール</b>」</li>' +
-      '<li>ここに戻って、下の「<b>アプリとして入れる</b>」を押す</li></ol>' +
-      '<span id="reinstallMsg"></span>');
-    button.textContent = 'アプリとして入れる';
-    button.hidden = false;
-    const msg = () => document.getElementById('reinstallMsg');
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      ev = e;
-      if (sessionStorage.getItem('zankyo-reinstall-tried') && msg()) msg().innerHTML = '<b>準備ができました。もう一度「アプリとして入れる」を押してください。</b>';
-    });
-    button.addEventListener('click', async () => {
-      if (ev) {
-        ev.prompt();
-        await ev.userChoice;
-        ev = null;
-        return;
-      }
-      // まだ古いアプリが入っている、または入れる準備がまだ：読み込み直すと準備ができる
-      try { sessionStorage.setItem('zankyo-reinstall-tried', '1'); } catch (e) { /* なくても動く */ }
-      if (msg()) msg().innerHTML = '準備しています…（古いアイコンを消してから押してください。うまくいかないときは、右上の <b>︙</b> →「<b>アプリをインストール</b>」でも入れられます）';
-      setTimeout(() => location.reload(), 1200);
-    });
-    window.addEventListener('appinstalled', () => {
-      title.textContent = '入れ直しできました 🎉';
-      body.innerHTML = 'ホーム画面の新しいアイコンから開いてください。このタブは閉じてOKです。';
-      button.hidden = true;
-    });
   }
 
   // Android：Chrome が追加の準備をできたらボタンを出す
