@@ -531,6 +531,8 @@
     html += `<button class="cl-card cl-share-app" data-act="contact"><span class="cl-ask-ic">✉️</span><span class="cl-ask-tx">タカシに連絡<small>SMS かメールで、タカシに直接</small></span><span class="cl-go">›</span></button>`;
     // 開発きろく：アプリをいつ・どう直したか（js/devlog.js）
     html += `<button class="cl-card cl-share-app" data-act="devlog"><span class="cl-ask-ic">🛠</span><span class="cl-ask-tx">開発きろく<small>アプリをいつ・どう直したか</small></span><span class="cl-go">›</span></button>`;
+    // アイコンを新しくする（入れ直しの手伝い。ホーム画面から開いているときだけ）
+    if (window.ZankyoReinstall && window.ZankyoReinstall.available()) html += `<button class="cl-card cl-share-app" data-act="reinstall"><span class="cl-ask-ic">📲</span><span class="cl-ask-tx">アイコンを新しくする<small>古いアイコンのままの人へ（入れ直しの手伝い）</small></span><span class="cl-go">›</span></button>`;
     html += `<button class="cl-card cl-share-app" data-act="share-app"><span class="cl-ask-ic">📱</span><span class="cl-ask-tx">このアプリを人に紹介する<small>QRコードを見せて、スマホに入れてもらえます</small></span><span class="cl-go">›</span></button>`;
     root.innerHTML = html;
     loadThumbs(root);
@@ -1805,6 +1807,10 @@
           <a class="cl-btn y wide" href="sms:${esc(c.sms)}">💬 SMS で送る</a><p class="cl-mini cl-center">${esc(tel)}</p>
           <a class="cl-btn o wide" href="mailto:${esc(c.mail)}?subject=${encodeURIComponent('【残響】' + who)}">✉️ メールで送る</a><p class="cl-mini cl-center">${esc(c.mail)}</p>
           <p class="cl-mini">みんなに関わる話は、スレッドに書くとみんなに届きます。</p></div>`);
+        break;
+      }
+      case 'reinstall': {
+        if (window.ZankyoReinstall) sheet('アイコンを新しくする', window.ZankyoReinstall.sheetHtml());
         break;
       }
       case 'devlog': {
