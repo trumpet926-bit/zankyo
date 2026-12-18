@@ -533,6 +533,8 @@
     // 開発きろく：アプリをいつ・どう直したか（js/devlog.js）
     html += `<button class="cl-card cl-share-app" data-act="devlog"><span class="cl-ask-ic">🛠</span><span class="cl-ask-tx">開発きろく<small>アプリをいつ・どう直したか</small></span><span class="cl-go">›</span></button>`;
     html += `<button class="cl-card cl-share-app" data-act="share-app"><span class="cl-ask-ic">📱</span><span class="cl-ask-tx">このアプリを人に紹介する<small>QRコードを見せて、スマホに入れてもらえます</small></span><span class="cl-go">›</span></button>`;
+    // いちばん下に、そっと：この場所の原点
+    html += `<button class="cl-genten-link" data-act="genten"><span class="cl-genten-line"></span>${gentenRipple()}<span class="cl-genten-t">この場所の原点</span></button>`;
     root.innerHTML = html;
     loadThumbs(root);
   }
@@ -757,15 +759,11 @@
     if (eventsTab === 'next' && isMember()) html += `<button class="cl-btn y wide cl-new" data-act="event-new">＋ イベントを作る</button>`;
     if (!list.length) html += `<div class="cl-card cl-muted cl-center">${eventsTab === 'next' ? 'これからのイベントはまだありません' : 'まだありません'}</div>`;
     html += `<div class="cl-ev-list">${list.map(eventTicket).join('')}</div>`;
-    if (eventsTab === 'past') {
-      html += '<p class="cl-muted cl-center">ロゴを5回たたくと開く「残響のページ」にも、同じ思い出が並びます。</p>';
-      // いちばん下に、そっと：この場所の原点
-      html += `<button class="cl-genten-link" data-act="genten"><span class="cl-genten-line"></span>${gentenRipple()}<span class="cl-genten-t">この場所の原点</span></button>`;
-    }
+    if (eventsTab === 'past') html += '<p class="cl-muted cl-center">ロゴを5回たたくと開く「残響のページ」にも、同じ思い出が並びます。</p>';
     root.innerHTML = html;
   }
 
-  // ---------- この場所の原点（2026-12-18 石橋 尚。文はこのまま変えない） ----------
+  // ---------- この場所の原点（2026-12-18 石橋 尚。ホームのいちばん下から開く。文はこのまま変えない） ----------
   function gentenRipple() { return '<svg class="cl-genten-ic" viewBox="0 0 40 40" fill="none" stroke="#3E86B0" aria-hidden="true"><circle cx="20" cy="20" r="3" fill="#3E86B0" stroke="none"/><circle cx="20" cy="20" r="9" stroke-width="1.4" opacity=".7"/><circle cx="20" cy="20" r="15" stroke-width="1.1" opacity=".4"/></svg>'; }
   function renderGenten() {
     $('clubEvents').innerHTML = `<div class="cl-genten">
@@ -1719,7 +1717,7 @@
       case 'songs': return go({ view: 'songs' });
       case 'back': return go({ view: 'events' });
       case 'genten': return go({ view: 'genten' });
-      case 'back-past': eventsTab = 'past'; return go({ view: 'events' });
+      case 'back-past': return go({ view: 'home' });
       case 'back-event': return go({ view: 'event', id: route.pick });
       case 'song-filter': songFilter = actEl.dataset.v; return render();
       case 'song-new': return editSong(null);
