@@ -371,6 +371,7 @@
     else if (document.body.dataset.mode === 'event') {
       if (route.view === 'event' && S().events[route.id]) renderEvent(S().events[route.id]);
       else if (route.view === 'songs') renderSongs();
+      else if (route.view === 'genten') renderGenten();
       else renderEvents();
     }
     updateBadge();
@@ -756,8 +757,29 @@
     if (eventsTab === 'next' && isMember()) html += `<button class="cl-btn y wide cl-new" data-act="event-new">＋ イベントを作る</button>`;
     if (!list.length) html += `<div class="cl-card cl-muted cl-center">${eventsTab === 'next' ? 'これからのイベントはまだありません' : 'まだありません'}</div>`;
     html += `<div class="cl-ev-list">${list.map(eventTicket).join('')}</div>`;
-    if (eventsTab === 'past') html += '<p class="cl-muted cl-center">ロゴを5回たたくと開く「残響のページ」にも、同じ思い出が並びます。</p>';
+    if (eventsTab === 'past') {
+      html += '<p class="cl-muted cl-center">ロゴを5回たたくと開く「残響のページ」にも、同じ思い出が並びます。</p>';
+      // いちばん下に、そっと：この場所の原点
+      html += `<button class="cl-genten-link" data-act="genten"><span class="cl-genten-line"></span>${gentenRipple()}<span class="cl-genten-t">この場所の原点</span></button>`;
+    }
     root.innerHTML = html;
+  }
+
+  // ---------- この場所の原点（2026-12-18 石橋 尚。文はこのまま変えない） ----------
+  function gentenRipple() { return '<svg class="cl-genten-ic" viewBox="0 0 40 40" fill="none" stroke="#3E86B0" aria-hidden="true"><circle cx="20" cy="20" r="3" fill="#3E86B0" stroke="none"/><circle cx="20" cy="20" r="9" stroke-width="1.4" opacity=".7"/><circle cx="20" cy="20" r="15" stroke-width="1.1" opacity=".4"/></svg>'; }
+  function renderGenten() {
+    $('clubEvents').innerHTML = `<div class="cl-genten">
+      <button class="cl-back" data-act="back-past">‹ もどる</button>
+      <svg class="cl-genten-big" viewBox="0 0 64 64" fill="none" stroke="#3E86B0" aria-hidden="true"><circle cx="32" cy="32" r="4" fill="#1450B4" stroke="none"/><circle cx="32" cy="32" r="13" stroke-width="1.6" opacity=".75"/><circle cx="32" cy="32" r="22" stroke-width="1.3" opacity=".45"/><circle cx="32" cy="32" r="30" stroke-width="1" opacity=".22"/></svg>
+      <h2 class="cl-genten-title">この場所の原点</h2>
+      <div class="cl-genten-rule"></div>
+      <div class="cl-genten-text">
+        <p>始まりは、私の「みんなと音楽がしたい！」というシンプルな気持ちでした。<br>そこに響きを返してくれる仲間がいて、今こうして残響という場所があります。</p>
+        <p>集まってくれること。音を出せること。<br>そのひとつひとつが、みんなの時間と優しさで成り立っていることを、これからも忘れずにいたいと思います。</p>
+        <p>いつも本当にありがとう。<br>さあ、次も楽しく、いい音を一緒に作っていきましょう！</p>
+      </div>
+      <div class="cl-genten-sign"><div class="d">2026年12月18日</div><div class="n">石橋 尚</div></div>
+    </div>`;
   }
 
   function eventTicket(e) {
@@ -1696,6 +1718,8 @@
       case 'tab-past': eventsTab = 'past'; return render();
       case 'songs': return go({ view: 'songs' });
       case 'back': return go({ view: 'events' });
+      case 'genten': return go({ view: 'genten' });
+      case 'back-past': eventsTab = 'past'; return go({ view: 'events' });
       case 'back-event': return go({ view: 'event', id: route.pick });
       case 'song-filter': songFilter = actEl.dataset.v; return render();
       case 'song-new': return editSong(null);
@@ -1860,10 +1884,11 @@
     setMode(startTools ? 'tools' : 'home');
     // #event=<id>（そのイベントを開く）・#events・#songs で、決まった画面から開ける（通知のリンクなど）
     if (ClubAPI.mock && location.hash === '#zankyo') setTimeout(() => window.openZankyo && window.openZankyo(), 300); // お試しモードで見た目を確かめる用
-    const h = /^#(event=([\w-]+)|events|past|songs)$/.exec(location.hash);
+    const h = /^#(event=([\w-]+)|events|past|songs|genten)$/.exec(location.hash);
     if (h && !startTools) {
       if (h[2]) go({ view: 'event', id: h[2] });
       else if (h[1] === 'songs') go({ view: 'songs' });
+      else if (h[1] === 'genten') go({ view: 'genten' });
       else {
         eventsTab = h[1] === 'past' ? 'past' : 'next';
         go({ view: 'events' });
