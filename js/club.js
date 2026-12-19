@@ -107,7 +107,7 @@
     'dup-song': '同じ名前の曲が、もう曲目リストにあります。',
   };
 
-  // すぐ画面に出してよい軽い操作（出欠・投票・○△×・いいね・受け取りの印など）：
+  // すぐ画面に出してよい軽い操作（出欠・投票・○△×・見たよ・受け取りの印など）：
   // 押した瞬間にこの端末で同じ決まり（ClubCore）を当てて描き直し、受け取り口へはうしろで順に送る
   const QUICK = new Set([
     'attend', 'vote', 'poll-answer', 'post-like', 'money-paid', 'decide', 'program-order', 'part-set', 'notice-tag',
@@ -582,7 +582,7 @@
       ${p.text ? `<div class="cl-post-tx">${linkify(p.text)}</div>` : ''}
       ${others.map((f) => `<button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">📎 ${esc(f.name)}</button>`).join('')}
       <div class="cl-post-ft">
-        <button class="cl-like${liked ? ' on' : ''}" data-act="like" ${isMember() ? '' : 'disabled'}>${liked ? '❤️' : '♡'} <b>${p.likes.length || ''}</b></button>
+        <button class="cl-like${liked ? ' on' : ''}" data-act="like" ${isMember() ? '' : 'disabled'}>${liked ? '✓ 見たよ' : '見たよ'} <b>${p.likes.length || ''}</b></button>
         <button class="cl-cm" data-act="comments">💬 ${p.comments.length || ''}</button>
       </div>
       <div class="cl-comments"${openComments.has(p.id) || drafts[p.id] ? '' : ' hidden'}>
