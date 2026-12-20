@@ -470,6 +470,7 @@
       return;
     }
     if (!isMember()) html += registerCard();
+    html += cmBand();
 
     const ev = upcoming()[0];
     const hero = ev ? (() => {
@@ -559,6 +560,53 @@
   const saveDrafts = () => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) { /* いっぱいのときは、とっておかない */ } };
   const openComments = new Set(); // コメント欄を開いている投稿
   const growBox = (ta) => { ta.style.height = 'auto'; ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`; };
+  // まだ見ていないコメント（自分のは除く）。コメント欄を開くと「見た」になり、新しいものが少しのあいだ光る
+  const SEEN_CM_KEY = 'club-seen-comments';
+  let seenCm = {};
+  try { seenCm = JSON.parse(localStorage.getItem(SEEN_CM_KEY) || '{}') || {}; } catch (e) { seenCm = {}; }
+  const saveSeenCm = () => { try { localStorage.setItem(SEEN_CM_KEY, JSON.stringify(seenCm)); } catch (e) { /* 覚えられなくても、もう一度「新しい」と出るだけ */ } };
+  // はじめての端末：2日より前のコメントは「見た」ことにする（いっぺんに全部が新しくならないように）
+  if (!seenCm._since) { seenCm._since = Date.now() - 2 * 86400000; saveSeenCm(); }
+  const glowCm = new Set(); // いま光らせているコメント
+  const newPostComments = (p) => {
+    const seenAt = Math.max(seenCm._since || 0, seenCm[p.id] || 0);
+    return (p.comments || []).filter((c) => c.at > seenAt && c.by !== me());
+  };
+  function markPostSeen(p) {
+    if (!p) return;
+    const fresh = newPostComments(p);
+    if (!fresh.length) return;
+    seenCm[p.id] = Math.max(...p.comments.map((c) => c.at || 0));
+    saveSeenCm();
+    fresh.forEach((c) => {
+      glowCm.add(c.id);
+      document.querySelectorAll(`[data-cm="${CSS.escape(c.id)}"]`).forEach((el) => el.classList.add('cl-comment-new'));
+    });
+    setTimeout(() => fresh.forEach((c) => {
+      glowCm.delete(c.id);
+      document.querySelectorAll(`[data-cm="${CSS.escape(c.id)}"]`).forEach((el) => el.classList.remove('cl-comment-new'));
+    }), 10000);
+    updateCmBand();
+  }
+  // ホームの上の帯：「💬 新しいコメントが N件」。押すと、その投稿へ
+  function postsWithNewComments() {
+    return Object.values(S().posts || {}).filter((p) => !p.archived && newPostComments(p).length)
+      .sort((a, b) => Math.max(...newPostComments(b).map((c) => c.at)) - Math.max(...newPostComments(a).map((c) => c.at)));
+  }
+  function cmBand() {
+    if (!data || !isMember()) return '';
+    const posts = postsWithNewComments();
+    if (!posts.length) return '';
+    const all = posts.flatMap(newPostComments);
+    const names = [...new Set(all.map((c) => nameOf(c.by)))];
+    const who = names.slice(0, 3).join('さん・') + 'さん' + (names.length > 3 ? ' ほか' : '');
+    return `<button class="cl-cm-band" data-act="new-comments"><span class="cl-cm-band-ic">💬</span><span class="cl-cm-band-tx"><b>新しいコメントが ${all.length}件</b><small>${esc(who)}から ・ 押すと、その投稿へ</small></span><span class="cl-go">›</span></button>`;
+  }
+  function updateCmBand() {
+    const old = document.querySelector('#clubHome .cl-cm-band');
+    const html = cmBand();
+    if (old) { if (html) old.outerHTML = html; else old.remove(); }
+  }
   document.addEventListener('input', (ev) => {
     const ta = ev.target;
     if (!ta.matches || !ta.matches('.cl-comment-in textarea')) return;
@@ -586,7 +634,7 @@
         <button class="cl-cm" data-act="comments">💬 ${p.comments.length || ''}</button>
       </div>
       <div class="cl-comments"${openComments.has(p.id) || drafts[p.id] ? '' : ' hidden'}>
-        ${p.comments.map((c) => `<div class="cl-comment">${avatar(c.by, 22)}<b>${esc(nameOf(c.by))}</b> ${linkify(c.text)} <span class="cl-muted">${fmtAgo(c.at)}</span>${c.by === me() || isOwner() ? ` <button class="cl-link" data-act="comment-del" data-id="${esc(c.id)}">消す</button>` : ''}</div>`).join('')}
+        ${p.comments.map((c) => `<div class="cl-comment${glowCm.has(c.id) ? ' cl-comment-new' : ''}" data-cm="${esc(c.id)}">${avatar(c.by, 22)}<b>${esc(nameOf(c.by))}</b> ${linkify(c.text)} <span class="cl-muted">${fmtAgo(c.at)}</span>${c.by === me() || isOwner() ? ` <button class="cl-link" data-act="comment-del" data-id="${esc(c.id)}">消す</button>` : ''}</div>`).join('')}
         ${isMember() ? `<div class="cl-comment-in"><textarea rows="1" maxlength="500" placeholder="コメントを書く">${esc(drafts[p.id] || '')}</textarea><button class="cl-btn t" data-act="comment">送る</button></div>` : ''}
       </div>
     </div>`;
@@ -1680,6 +1728,14 @@
         }
         break;
       }
+      case 'new-comments': {
+        const p = postsWithNewComments()[0];
+        if (!p) { updateCmBand(); break; }
+        const shown = Object.values(S().posts).filter((x) => !x.archived).sort((x, y) => y.at - x.at).slice(0, 8);
+        if (!shown.includes(p)) { route.morePosts = true; render(); }
+        showPost(p.id);
+        break;
+      }
       case 'post-new': return composePost(e ? e.id : '');
       case 'more-posts': route.morePosts = true; return render();
       case 'like': if (post) act({ type: 'post-like', id: post.id, on: !post.likes.includes(me()) }); break;
@@ -1687,7 +1743,7 @@
         const box = postEl.querySelector('.cl-comments');
         box.hidden = !box.hidden;
         if (box.hidden) openComments.delete(post.id);
-        else { openComments.add(post.id); const i = box.querySelector('textarea'); if (i) { growBox(i); i.focus(); } }
+        else { openComments.add(post.id); markPostSeen(post); const i = box.querySelector('textarea'); if (i) { growBox(i); i.focus(); } }
         break;
       }
       case 'comment': {
@@ -1878,6 +1934,7 @@
     openComments.add(pid);
     const box = el.querySelector('.cl-comments');
     if (box) box.hidden = false;
+    markPostSeen(S().posts[pid]);
     el.classList.add('cl-flash');
     setTimeout(() => el.classList.remove('cl-flash'), 2400);
   }

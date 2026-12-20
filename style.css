@@ -2415,3 +2415,8 @@ a.cl-btn { text-decoration: none; }
 .zk-hp { margin: 20px 0 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .zk-hp-link { display: inline-block; text-decoration: none; }
 .zk-hp-url { font-size: 11px; color: var(--muted); word-break: break-all; user-select: all; }
+
+/* スレッドの新しい返信を、少しのあいだ光らせる */
+.th-bubble { transition: box-shadow .8s; }
+.th-bubble.th-new { box-shadow: 0 0 0 3px #E3B514, 0 0 16px rgba(227, 181, 20, .55); animation: th-new-glow 1.4s ease-in-out 3; }
+@keyframes th-new-glow { 0%, 100% { box-shadow: 0 0 0 3px #E3B514, 0 0 10px rgba(227, 181, 20, .35); } 50% { box-shadow: 0 0 0 3px #E3B514, 0 0 22px rgba(227, 181, 20, .8); } }

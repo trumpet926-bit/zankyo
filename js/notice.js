@@ -414,12 +414,26 @@
     } catch (e) {}
   }
   let replySending = false;
+  const glowReplies = new Set(); // いま光らせている返信
 
   function replies(n) {
     const comments = n.comments || [];
     const wrap = document.createElement('div');
     wrap.className = 'notice-thread open';
-    if (newComments(n).length) markCommentsSeen(n);
+    // 新しい返信は、少しのあいだ光らせて、最初の1つまで動かす
+    const freshReplies = newComments(n);
+    if (freshReplies.length) {
+      markCommentsSeen(n);
+      freshReplies.forEach((c) => glowReplies.add(c.id));
+      setTimeout(() => {
+        const first = document.querySelector(`[data-reply="${CSS.escape(freshReplies[0].id)}"]`);
+        if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }, 350);
+      setTimeout(() => freshReplies.forEach((c) => {
+        glowReplies.delete(c.id);
+        document.querySelectorAll(`[data-reply="${CSS.escape(c.id)}"]`).forEach((el) => el.classList.remove('th-new'));
+      }), 10000);
+    }
     const mine = mineCommentIds();
     const list = document.createElement('div');
     list.className = 'notice-comments';
@@ -434,7 +448,8 @@
       row.className = 'th-row' + (mine.has(c.id) ? ' mine' : '');
       row.appendChild(avatar(c.name));
       const item = document.createElement('div');
-      item.className = 'notice-comment th-bubble' + (mine.has(c.id) ? ' mine' : '');
+      item.className = 'notice-comment th-bubble' + (mine.has(c.id) ? ' mine' : '') + (glowReplies.has(c.id) ? ' th-new' : '');
+      item.dataset.reply = c.id;
       row.appendChild(item);
       const head = document.createElement('div');
       head.className = 'notice-comment-head';
