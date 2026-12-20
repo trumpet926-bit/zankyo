@@ -158,20 +158,25 @@ self.addEventListener('push', (event) => {
   })());
 });
 
-// 通知を押したら、アプリを開いてお知らせを出す
+// 通知を押したら、アプリを開いて、その通知の中身の画面を出す
+// 行き先（link）：?notice=1&thread=<id> はそのスレッド、#event=<id> はそのイベント、#post=<id> はその投稿、#home はホーム
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const link = (event.notification.data && event.notification.data.link) || './?notice=1';
   event.waitUntil((async () => {
+    let u;
+    try {
+      u = new URL(link, self.registration.scope);
+    } catch (e) {
+      u = new URL('./?notice=1', self.registration.scope);
+    }
     const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     if (list.length) {
-      const client = list[0];
-      await client.focus();
-      // イベントの知らせ（#event=…）はそのイベントを、ほかはお知らせを開く
-      const hash = /#[\w=-]+$/.exec(link);
-      client.postMessage(hash ? { type: 'club-open', hash: hash[0] } : { type: 'notice-open' });
+      const client = list.find((c) => c.focused) || list.find((c) => c.visibilityState === 'visible') || list[0];
+      try { await client.focus(); } catch (e) {}
+      client.postMessage({ type: 'open-link', search: u.search, hash: u.hash });
       return;
     }
-    await self.clients.openWindow(link);
+    await self.clients.openWindow(u.href);
   })());
 });

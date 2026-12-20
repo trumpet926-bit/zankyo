@@ -886,8 +886,8 @@
   }
   // イベントの画面などから、決まったスレッドを開く
   window.openThreadById = async (id) => {
-    await openNotice();
-    if (items.some((x) => x.id === id)) openThread(id);
+    await openNotice(id);
+    if (openId !== id && items.some((x) => x.id === id)) openThread(id); // 読み直して、はじめて見つかったとき
   };
   function closeThread() {
     openId = null;
@@ -1234,9 +1234,10 @@
   window.noticeBusy = () => replySending || !$('noticeCompose').hidden ||
     [...document.querySelectorAll('#noticeList textarea')].some((t) => t.value.trim());
 
-  async function openNotice() {
+  // threadId があれば、そのスレッドを開く（通知から。とっておいた一覧にあれば、読み直しを待たずにすぐ出す）
+  async function openNotice(threadId) {
     hideIntro();
-    openId = null; // 開くたびにスレッドの一覧から
+    openId = threadId && items.some((x) => x.id === threadId) ? threadId : null; // ふつうは開くたびにスレッドの一覧から
     $('noticeView').hidden = false;
     document.body.style.overflow = 'hidden';
     renderName();
@@ -1710,9 +1711,12 @@
   window.ZANKYO_CONTACT = { name: CONTACT_NAME, sms: CONTACT_SMS, mail: CONTACT_MAIL };
 
   // 通知を押して開いたとき（?notice=1）は、すぐにお知らせを出す
+  // ?thread=<id> があれば、そのスレッドを開く
   if (new URLSearchParams(location.search).get('notice')) {
+    const thread = new URLSearchParams(location.search).get('thread');
     history.replaceState(null, '', location.pathname);
-    openNotice();
+    if (thread) window.openThreadById(thread);
+    else openNotice();
   }
   // 「共有」→「残響」で開いたとき（?share=1）は、書く欄を開いて文とファイルを入れる
   if (new URLSearchParams(location.search).get('share')) {
@@ -1728,6 +1732,14 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (e) => {
       if (e.data && e.data.type === 'notice-open') openNotice();
+      // 通知を押したとき（sw.js）。お知らせ・スレッドの知らせなら、ここで開く（ほかは club.js）
+      if (e.data && e.data.type === 'open-link') {
+        const q = new URLSearchParams(e.data.search || '');
+        if (q.get('notice')) {
+          if (q.get('thread')) window.openThreadById(q.get('thread'));
+          else openNotice();
+        }
+      }
       if (e.data && e.data.type === 'notice-new') refreshBadge(true);
     });
   }

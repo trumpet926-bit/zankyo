@@ -646,3 +646,10 @@ body.notice-open .main-tabs { z-index: 35; }
 .cl-genten-sign { margin-top: auto; padding-top: 40px; text-align: right; max-width: 34em; width: 100%; align-self: center; }
 .cl-genten-sign .d { font-size: 13px; color: #555b61; letter-spacing: 0.08em; }
 .cl-genten-sign .n { font-size: 19px; letter-spacing: 0.35em; margin-top: 6px; }
+
+/* 通知から開いた投稿を、少しのあいだ光らせる */
+.cl-post.cl-flash { animation: cl-flash 2.4s ease-out; }
+@keyframes cl-flash {
+  0%, 30% { box-shadow: 0 0 0 3px #E3B514, 0 0 18px rgba(227, 181, 20, .6); }
+  100% { box-shadow: 0 0 0 0 rgba(227, 181, 20, 0); }
+}

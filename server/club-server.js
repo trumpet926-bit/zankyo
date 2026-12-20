@@ -13,7 +13,7 @@ const CLUB_DATA_NAME = '残響 運営データ.json';
 const CLUB_FILE_MAX = 30 * 1024 * 1024; // 1つ30MBまで
 const CLUB_LINK = 'https://trumpet926-bit.github.io/zankyo/';
 const CLUB_CACHE = 'club-state-v1';
-const CLUB_SERVER_VERSION = '2026.12.15-2'; // 貼り直したかを確かめる番号
+const CLUB_SERVER_VERSION = '2026.12.20-1'; // 貼り直したかを確かめる番号
 
 function clubFolder_() {
   const props = PropertiesService.getScriptProperties();
@@ -200,7 +200,13 @@ function clubPost_(req) {
     if (result.ok && result.notify && !req.quiet) {
       try {
         const op = req.op || {};
-        const link = CLUB_LINK + (op.eventId ? '#event=' + op.eventId : (op.type === 'event-create' && result.id ? '#event=' + result.id : ''));
+        // 通知を押したときの行き先：イベントの知らせはそのイベント、投稿・コメントはその投稿、ほかはホーム
+        let hash = '#home';
+        if (op.eventId) hash = '#event=' + op.eventId;
+        else if (op.type === 'event-create' && result.id) hash = '#event=' + result.id;
+        else if (op.type === 'post-create' && result.id) hash = '#post=' + result.id;
+        else if (op.type === 'post-comment' && op.id) hash = '#post=' + op.id;
+        const link = CLUB_LINK + hash;
         sendPushAll_(String(result.notify.title).slice(0, 80), String(result.notify.body || '').slice(0, 160), actor.reader, link);
       } catch (e) {}
     }

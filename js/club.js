@@ -303,19 +303,19 @@
 
   // ---------- 画面の切り替え（下のタブ） ----------
   const noticeOpen = () => { const v = $('noticeView'); return !!(v && !v.hidden); };
-  function setMode(mode, push) {
+  function setMode(mode, push, keepNotice) {
     if (mode === 'notice') {
       const b = $('openNotice');
       if (b && !noticeOpen()) b.click();
       return;
     }
     // お知らせを開いたまま下のタブを押したら、お知らせを閉じてその画面へ
-    if (noticeOpen()) {
+    if (noticeOpen() && !keepNotice) {
       const c = $('closeNotice');
       if (c) c.click();
     }
     document.body.dataset.mode = mode;
-    document.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    document.querySelectorAll('.mtab').forEach((b) => b.classList.toggle('active', b.dataset.mode === (noticeOpen() ? 'notice' : mode)));
     if (mode === 'home') route = { view: 'home' };
     if (mode === 'event' && !['events', 'event', 'songs'].includes(route.view)) route = { view: 'events' };
     if (mode !== 'tools') {
@@ -1852,6 +1852,29 @@
   });
 
   // ---------- はじめ ----------
+  // 通知から投稿を開く：イベントの投稿ならそのイベント、ほかはホーム。その投稿まで動かして光らせる
+  function openPost(id) {
+    const p = S().posts && S().posts[idMap[id] || id];
+    if (p && p.eventId) go({ view: 'event', id: p.eventId });
+    else setMode('home');
+    showPost(id);
+  }
+  function showPost(id, tries) {
+    const pid = idMap[id] || id;
+    const el = document.querySelector(`[data-post="${CSS.escape(pid)}"]`);
+    if (!el) {
+      if ((tries || 0) < 10) setTimeout(() => showPost(id, (tries || 0) + 1), 300); // 読みこみ待ち
+      return;
+    }
+    if (el.classList.contains('cl-flash')) return;
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    openComments.add(pid);
+    const box = el.querySelector('.cl-comments');
+    if (box) box.hidden = false;
+    el.classList.add('cl-flash');
+    setTimeout(() => el.classList.remove('cl-flash'), 2400);
+  }
+
   function init() {
     // 前に送りきれなかった操作があれば、画面に重ねて出し、送り直す
     if (outbox.length) data = overlayOutbox(data);
@@ -1880,12 +1903,15 @@
     }));
     const params = new URLSearchParams(location.search);
     const startTools = window.startInTools || params.has('tab') || params.has('watch') || params.has('room');
-    setMode(startTools ? 'tools' : 'home');
+    // 通知から開いて、もうスレッドが出ているとき（notice.js の ?notice=1）は、閉じずにその下でホームを用意する
+    setMode(startTools ? 'tools' : 'home', undefined, true);
     // #event=<id>（そのイベントを開く）・#events・#songs で、決まった画面から開ける（通知のリンクなど）
     if (ClubAPI.mock && location.hash === '#zankyo') setTimeout(() => window.openZankyo && window.openZankyo(), 300); // お試しモードで見た目を確かめる用
-    const h = /^#(event=([\w-]+)|events|past|songs|genten)$/.exec(location.hash);
+    const h = /^#(event=([\w-]+)|post=([\w-]+)|home|events|past|songs|genten)$/.exec(location.hash);
     if (h && !startTools) {
       if (h[2]) go({ view: 'event', id: h[2] });
+      else if (h[3]) openPost(h[3]);
+      else if (h[1] === 'home') history.replaceState({ club: route }, '', location.pathname + location.search);
       else if (h[1] === 'songs') go({ view: 'songs' });
       else if (h[1] === 'genten') go({ view: 'genten' });
       else {
@@ -1904,6 +1930,20 @@
           const k = /^#event=([\w-]+)$/.exec(m.hash || '');
           if (k) go({ view: 'event', id: k[1] });
           refresh();
+        }
+        // 通知を押したとき（sw.js）：その通知の画面を出す。お知らせ・スレッドは notice.js が開く
+        if (m.type === 'open-link') {
+          if (new URLSearchParams(m.search || '').get('notice')) return;
+          if (noticeOpen()) {
+            const c = $('closeNotice');
+            if (c) c.click();
+          }
+          const ev = /^#event=([\w-]+)$/.exec(m.hash || '');
+          const po = /^#post=([\w-]+)$/.exec(m.hash || '');
+          if (ev) go({ view: 'event', id: ev[1] });
+          else if (po) openPost(po[1]);
+          else setMode('home');
+          refresh().then(() => { if (po) showPost(po[1]); });
         }
       });
     }
