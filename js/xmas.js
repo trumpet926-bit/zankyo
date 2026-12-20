@@ -113,6 +113,7 @@
         <path class="xmas-star" d="M32 4l2.6 5.4 5.9.8-4.3 4.1 1 5.8L32 17.3l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8Z" fill="#ffd54a"/>`,
     },
   ];
+  window.XMAS_SVG = { santa: FRIENDS[0].svg, reindeer: FRIENDS[1].svg, tree: FRIENDS[3].svg };
   FRIENDS.forEach((friend, i) => {
     const el = document.createElement('button');
     el.className = 'xmas-santa';
@@ -120,7 +121,11 @@
     el.style.animationDelay = `${i * 2.6}s`; // 順番に顔を出す
     el.setAttribute('aria-label', friend.label);
     el.innerHTML = `<span class="xmas-bubble">${friend.say}</span><svg viewBox="0 0 64 64" aria-hidden="true">${friend.svg}</svg>`;
+    let said = 0;
     el.addEventListener('click', () => {
+      // 12/24・25 は、押すたびにちがうことを言う（xmas-gift.js の XMAS_SPECIAL_LINES）
+      const lines = window.XMAS_SPECIAL_LINES && window.XMAS_SPECIAL_LINES[i];
+      if (lines) el.querySelector('.xmas-bubble').textContent = lines[said++ % lines.length];
       el.classList.remove('hop');
       void el.offsetWidth; // 何度押しても、はじめから跳ねる
       el.classList.add('hop');

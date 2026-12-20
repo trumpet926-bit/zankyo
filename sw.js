@@ -42,6 +42,8 @@ const FILES = [
   'js/zankyo.js',
   'js/share.js',
   'js/xmas.js',
+  'js/xmas-cards.js',
+  'js/xmas-gift.js',
   'js/watch-remote.js',
   'js/hidden-share.js',
   'js/install.js',

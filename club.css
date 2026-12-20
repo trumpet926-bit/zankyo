@@ -28,7 +28,8 @@ body:not([data-mode="tools"]) .tool-nav { display: none !important; }
 /* クリスマスの飾りはホームだけ */
 body:not([data-mode="home"]) .xmas-santa,
 body:not([data-mode="home"]) .xmas-lights,
-body:not([data-mode="home"]) .xmas-snow { display: none !important; }
+body:not([data-mode="home"]) .xmas-snow,
+body:not([data-mode="home"]) .xmas-gift { display: none !important; }
 html.theme-xmas body:not([data-mode="home"]) { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 /* 「お知らせ」の案内は、ホームとお知らせだけ */
 body:not([data-mode="home"]) main > .notice-intro { display: none !important; }
