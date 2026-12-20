@@ -186,13 +186,19 @@
     try { text = await openCard(id); } catch (e) {}
     const mine = !!text;
     if (!mine) text = typeof XMAS_CARD_ALL === 'string' && XMAS_CARD_ALL ? XMAS_CARD_ALL : 'メリークリスマス！\n来年もいっしょに、いい音を。';
-    const name = mine ? myName(id) : '';
+    let to = mine ? `${myName(id)}さんへ` : '残響のみんなへ';
+    const custom = text.match(/^@to (.+)\n/); // 宛名を変えたカード（例：もんちゃんへ）
+    if (custom) {
+      to = custom[1].trim();
+      text = text.slice(custom[0].length);
+    }
+    if (to === 'さんへ') to = '残響のみんなへ';
     const wrap = document.createElement('div');
     wrap.className = 'xmas-card-wrap';
     wrap.innerHTML = `<div class="xmas-card" role="dialog" aria-label="クリスマスカード">
       <div class="xmas-card-tree"><svg viewBox="0 0 64 64" aria-hidden="true">${SVG.tree || ''}</svg></div>
       <div class="xmas-card-hd">Merry Christmas</div>
-      <div class="xmas-card-to">${name ? `${esc(name)}さんへ` : '残響のみんなへ'}</div>
+      <div class="xmas-card-to">${esc(to)}</div>
       <div class="xmas-card-tx">${esc(text)}</div>
       <div class="xmas-card-ft">${YEAR}.12 ・ 残響</div>
       <button class="xmas-card-close">とじる</button>
