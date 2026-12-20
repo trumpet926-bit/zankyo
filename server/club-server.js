@@ -13,7 +13,7 @@ const CLUB_DATA_NAME = '残響 運営データ.json';
 const CLUB_FILE_MAX = 30 * 1024 * 1024; // 1つ30MBまで
 const CLUB_LINK = 'https://trumpet926-bit.github.io/zankyo/';
 const CLUB_CACHE = 'club-state-v1';
-const CLUB_SERVER_VERSION = '2026.12.20-1'; // 貼り直したかを確かめる番号
+const CLUB_SERVER_VERSION = '2026.12.20-2'; // 貼り直したかを確かめる番号
 
 function clubFolder_() {
   const props = PropertiesService.getScriptProperties();

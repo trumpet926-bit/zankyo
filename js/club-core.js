@@ -423,6 +423,16 @@ var ClubCore = (function () {
       var sname = state.songs[cdc.songId] ? state.songs[cdc.songId].title : '曲';
       return { ok: true, notify: cdc.decided ? { title: E.title + '：曲が決まりました', body: sname + '（' + who + ' さんが決定）' } : null };
     }
+    // 曲えらびを終える（イベントの画面から「曲えらび」をしまう。候補と票は残るので、もう一度ひらける）
+    if (type === 'cands-close') {
+      if (op.on) {
+        E.candsClosed = now;
+        var picked = E.program.map(function (p) { return state.songs[p.songId] ? state.songs[p.songId].title : ''; }).filter(Boolean);
+        return { ok: true, notify: { title: E.title + '：曲えらびが終わりました', body: picked.length ? '曲目：' + picked.join('、') : '曲目・譜割を見てください' } };
+      }
+      delete E.candsClosed;
+      return { ok: true, notify: { title: E.title + '：曲えらびをもう一度ひらきました', body: '👍 や曲を出すのが、またできます' } };
+    }
 
     // 日程調整（調整さんのように ○△×）
     if (type === 'poll-create') {

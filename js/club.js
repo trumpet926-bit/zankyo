@@ -114,7 +114,7 @@
     'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete',
     'sched-add', 'sched-edit', 'sched-delete', 'money-add', 'money-edit', 'money-delete',
     'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
-    'member-edit', 'member-delete', 'post-archive',
+    'member-edit', 'member-delete', 'post-archive', 'cands-close',
   ]);
   // ---------- 送る箱（outbox）----------
   // 押した操作は、まずこの端末の「送る箱」に入れて（アプリを閉じても残る）、受け取り口へ1つずつ送る。
@@ -408,7 +408,7 @@
       e.polls.forEach((p) => {
         if (!p.decided && !p.answers[m]) out.push({ icon: '🗓', tone: 't', text: `${p.title}の ○△× に答えてください`, sub: `${e.title}${p.deadline ? ' ・ しめきり ' + fmtDate(p.deadline) : ''}`, go: { view: 'event', id: e.id, at: 'polls' } });
       });
-      const open = e.cands.filter((c) => !c.decided);
+      const open = e.candsClosed ? [] : e.cands.filter((c) => !c.decided);
       if (open.length && e.attend[m] === 'yes' && !open.some((c) => c.votes.includes(m))) {
         out.push({ icon: '🎺', tone: 'y', text: '曲えらびに 👍 を付けてください', sub: `${e.title} ・ 候補 ${open.length}曲`, go: { view: 'event', id: e.id, at: 'cands' } });
       }
@@ -823,7 +823,7 @@
 
     const sections = past
       ? [['album', 'アルバム'], ['program', '曲目・譜割'], ['money', '会計係'], ['attend', '出た人']]
-      : [['attend', '出欠'], ['cands', '曲えらび'], ['polls', '日程'], ['program', '曲目・譜割'], ['money', '会計係'], ['album', 'アルバム']];
+      : [['attend', '出欠'], ...(e.candsClosed ? [] : [['cands', '曲えらび']]), ['polls', '日程'], ['program', '曲目・譜割'], ['money', '会計係'], ['album', 'アルバム']];
     if ((e.notices || []).length) sections.splice(past ? 1 : 0, 0, ['notices', 'スレッド']);
     html += `<nav class="cl-subtabs">${sections.map(([k, l]) => `<a data-jump="${k}">${l}</a>`).join('')}</nav>`;
     html += '<div class="cl-ev-grid">';
@@ -940,6 +940,8 @@
       body += `<div class="cl-note">${esc(tie.join('、'))} が <b>同じ ${open[0].votes.length}票</b>。曲の雰囲気を見て、「…」から「決定」を押してください。</div>`;
     }
     if (isMember()) body += `<div class="cl-row"><button class="cl-btn y" data-act="cand-add">＋ 曲を出す</button></div>`;
+    // 曲が決まったら、曲えらびをしまえる（あとで「曲目・譜割」の下から、もう一度ひらける）
+    if (isMember() && cands.some((c) => c.decided)) body += `<div class="cl-cands-close"><button class="cl-btn o" data-act="cands-close">✓ 曲えらびを終える</button><span class="cl-muted">本決まりになったら押してください。画面から「曲えらび」がなくなります（あとでもどせます）</span></div>`;
     body += '</div>';
     return sec('cands', '曲えらび', body);
   }
@@ -1025,6 +1027,7 @@
         </tbody></table></div><div class="cl-muted">黄色の行が自分のパート。${!past && isMember() ? 'ます目をたたくと書きかえられます。' : ''}</div></div>`;
       }
     }
+    if (!past && e.candsClosed && isMember()) body += `<div class="cl-cands-reopen"><span class="cl-muted">曲えらびは終わりました（${esc(fmtDate(ClubCore.today(e.candsClosed)))}）</span><button class="cl-link" data-act="cands-reopen">曲えらびをもう一度ひらく</button></div>`;
     return sec('program', '曲目・譜割', body);
   }
 
@@ -1729,6 +1732,10 @@
         act({ type: 'vote', eventId: e.id, id: c.id, on: !c.votes.includes(me()) });
         break;
       }
+      case 'cands-close':
+        return confirmSheet('曲えらびを終えますか？イベントの画面から「曲えらび」がなくなり、みんなに知らせます。候補や 👍 は消えないので、「曲目・譜割」のいちばん下から、いつでももう一度ひらけます。', '終える', () => act({ type: 'cands-close', eventId: e.id, on: true }, '曲えらびを終えました'));
+      case 'cands-reopen':
+        return act({ type: 'cands-close', eventId: e.id, on: false }, '曲えらびをもう一度ひらきました');
       case 'cand-menu': {
         const c = e.cands.find((x) => x.id === rid(actEl.closest('[data-cand]').dataset.cand));
         const s = songOf(c.songId) || {};
