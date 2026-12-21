@@ -140,7 +140,7 @@ const ClubAPI = (function () {
       } catch (e) {}
       return { ok: true, file: { id, name, mime: blob.type || 'application/octet-stream' } };
     }
-    return post({ action: 'club-upload', reader: reader(), ownerKey: owner() || undefined, fileName: name, mime: blob.type || 'application/octet-stream', data });
+    return post({ action: 'club-upload', reader: reader(), ownerKey: owner() || undefined, fileName: name, mime: blob.type || 'application/octet-stream', data }, 300000);
   }
 
   // ファイルの中身（Blob）。一度読んだものは、この端末にとっておく

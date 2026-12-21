@@ -114,7 +114,7 @@
     'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete',
     'sched-add', 'sched-edit', 'sched-delete', 'money-add', 'money-edit', 'money-delete',
     'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
-    'member-edit', 'member-delete', 'post-archive', 'cands-close',
+    'member-edit', 'member-delete', 'post-archive', 'cands-close', 'song-file-add',
   ]);
   // ---------- 送る箱（outbox）----------
   // 押した操作は、まずこの端末の「送る箱」に入れて（アプリを閉じても残る）、受け取り口へ1つずつ送る。
@@ -245,7 +245,7 @@
   }
   window.addEventListener('online', () => flush());
   // 新しい版への切りかえ（update.js）は、書いている途中・送っている途中は待ってもらう
-  window.clubBusy = () => !!$('clSheet') || outbox.length > 0 || typing();
+  window.clubBusy = () => !!$('clSheet') || outbox.length > 0 || typing() || window.clubUploading();
 
   // 操作を送る。うまくいったら画面を描き直す
   async function act(o, okMsg) {
@@ -789,6 +789,7 @@
       render();
     }
     if (!document.querySelector('.cl-viewer')) document.body.style.overflow = '';
+    if (window.clubUploading && window.clubUploading()) upProgress();
   }
   function confirmSheet(text, yesLabel, onYes) {
     const sh = sheet('確認', `<p>${esc(text)}</p><div class="cl-row"><button class="cl-btn o" data-close>やめる</button><button class="cl-btn r" id="clYes">${esc(yesLabel)}</button></div>`);
@@ -1207,7 +1208,6 @@
     if (!s) return;
     const played = (playedMap()[s.id] || []).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     const pick = route.pick ? S().events[route.pick] : null;
-    const myPart = isMember() ? (S().members[me()].part || '') : '';
     let body = `<div class="cl-song-head"><b>${esc(s.title)}</b>${s.yomi ? `<small>${esc(s.yomi)}</small>` : ''}</div>`;
     body += `<table class="cl-kv"><tbody>${s.arrs.map((a) => `<tr><th>編成</th><td>${esc(a.name || '未記入')}${a.dur ? ' ・ ' + esc(a.dur) : ''} ・ ${a.score ? '楽譜あり' : '楽譜 まだ'}</td></tr>`).join('')}
       ${s.note ? `<tr><th>メモ</th><td>${linkify(s.note)}</td></tr>` : ''}
@@ -1217,9 +1217,10 @@
     body += `<h3 class="cl-h3">楽譜・音源</h3>`;
     if (!isMember() && !isOwner()) body += '<p class="cl-muted">メンバー登録すると見られます</p>';
     else {
-      const files = s.files.slice().sort((a, b) => (b.part === myPart) - (a.part === myPart));
-      body += files.length ? files.map((f) => `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">📄 ${esc(f.part || f.name)}${f.part ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`).join('') : '<p class="cl-muted">まだありません</p>';
-      if (isMember()) body += `<div class="cl-row"><input id="clScorePart" maxlength="30" placeholder="パート（例：Tp1、スコア）" value=""><label class="cl-btn o"><input type="file" id="clScoreFile" accept="application/pdf,image/*,audio/*" multiple hidden>＋ 楽譜を置く</label></div>`;
+      body += `<div id="clSongFiles">${songFilesHtml(s)}</div>`;
+      if (isMember()) body += `<div id="clUpList" class="cl-up-list" data-song="${esc(s.id)}">${upListHtml(s.id)}</div>
+        <div class="cl-row"><input id="clScorePart" maxlength="30" placeholder="パート（なくてもOK。例：Tp1）" value=""><label class="cl-btn o"><input type="file" id="clScoreFile" accept="application/pdf,image/*,audio/*" multiple hidden>＋ 楽譜・音源を置く</label></div>
+        <p class="cl-muted">いくつでも一度に選べます。送っている間に「×」で閉じても、うしろで送りつづけます（アプリそのものは閉じないでください）。</p>`;
     }
     body += '<div class="cl-row">';
     if (pick && isMember()) body += `<button class="cl-btn y" id="clPickThis">この曲を「${esc(pick.title)}」に出す</button>`;
@@ -1230,26 +1231,142 @@
       const fb = ev.target.closest('[data-file]');
       if (fb) openFile(fb.dataset.file, fb.dataset.name);
       const del = ev.target.closest('[data-act="song-file-del"]');
-      if (del) act({ type: 'song-file-delete', songId: del.dataset.song, fileId: del.dataset.id }, '外しました').then(() => openSong(id));
+      if (del) act({ type: 'song-file-delete', songId: del.dataset.song, fileId: del.dataset.id }, '外しました').then(() => refreshSongSheet(s.id));
+      const rt = ev.target.closest('[data-up-retry]');
+      if (rt) retryUpload(rt.dataset.upRetry);
+      const cx = ev.target.closest('[data-up-cancel]');
+      if (cx) cancelUpload(cx.dataset.upCancel);
     });
     const sf = sh.querySelector('#clScoreFile');
-    if (sf) sf.addEventListener('change', async () => {
-      const part = sh.querySelector('#clScorePart').value;
-      const list = [...sf.files];
-      toast('楽譜を送っています…');
-      for (const f0 of list) {
-        const f = await shrinkPhoto(f0);
-        const r = await ClubAPI.upload(f, f.name).catch(() => null);
-        if (r && r.ok) await act({ type: 'song-file-add', songId: s.id, file: r.file, part: part || '' });
-      }
-      toast('楽譜を置きました');
-      openSong(id);
+    if (sf) sf.addEventListener('change', () => {
+      const pi = sh.querySelector('#clScorePart');
+      queueScoreFiles(s.id, [...sf.files], pi.value.trim());
+      sf.value = '';
+      pi.value = '';
     });
     const pt = sh.querySelector('#clPickThis');
     if (pt) pt.addEventListener('click', () => proposeSong(pick, s));
     const ed = sh.querySelector('#clSongEdit');
     if (ed) ed.addEventListener('click', () => editSong(s));
   }
+
+  // ---------- 楽譜・音源を置く（たくさん一度に選んでも止まらず、何が起きているか見えるように）----------
+  // 選んだらすぐ「送る列」に入れて、2つずつ並べて送る。1つ送れるたびに曲にのせる（すぐ一覧に出る）。
+  // 「×」で閉じても送りつづけ、画面の下に「送っています 3/10」を出す。同じファイルを2回選んでも2つにはしない
+  const upQ = [];
+  const UP_PARALLEL = 2;
+  const UP_MAX = 30 * 1024 * 1024;
+  const upKey = (songId, f) => songId + '|' + f.name + '|' + f.size;
+  function songFilesHtml(s) {
+    const myPart = isMember() ? (S().members[me()].part || '') : '';
+    const files = s.files.slice().sort((a, b) => (b.part === myPart) - (a.part === myPart));
+    return files.length ? files.map((f) => `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${/^audio\//.test(f.mime || '') ? '🎵' : '📄'} ${esc(f.part || f.name)}${f.part ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`).join('') : '<p class="cl-muted">まだありません</p>';
+  }
+  function upListHtml(songId) {
+    const all = upQ.filter((u) => u.songId === songId);
+    const left = all.filter((u) => u.status !== 'done');
+    if (!left.length) return '';
+    const done = all.length - left.length;
+    const label = { wait: '⏳ 順番待ち', send: '⬆ 送っています…', err: '✕ 送れませんでした', big: '✕ 大きすぎます（30MBまで）' };
+    return `<div class="cl-up-head">送っています　${done} / ${all.length}</div><div class="cl-up-bar"><i style="width:${Math.round((done / all.length) * 100)}%"></i></div>` +
+      left.map((u) => `<div class="cl-up-row ${u.status}"><span class="n">${esc(u.name)}</span><span class="st">${label[u.status]}</span>${u.status === 'err' ? `<button class="cl-link" data-up-retry="${esc(u.key)}">もう一度</button>` : ''}${u.status !== 'send' ? `<button class="cl-link" data-up-cancel="${esc(u.key)}">やめる</button>` : ''}</div>`).join('');
+  }
+  // 開いている曲の画面だけ、ファイルの一覧と送る列を描き直す（パートの欄は消さない）
+  function refreshSongSheet(songId) {
+    const box = $('clSongFiles');
+    const up = $('clUpList');
+    const s = songOf(songId);
+    if (!s || !box || !up || up.dataset.song !== songId) return;
+    box.innerHTML = songFilesHtml(s);
+    up.innerHTML = upListHtml(songId);
+  }
+  function upProgress() {
+    const active = upQ.filter((u) => u.status === 'wait' || u.status === 'send');
+    const done = upQ.filter((u) => u.status === 'done').length;
+    let pill = $('clUpPill');
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.id = 'clUpPill';
+      pill.className = 'cl-up-pill';
+      document.body.appendChild(pill);
+      pill.addEventListener('click', () => { if (pill.dataset.song) openSong(pill.dataset.song); });
+    }
+    if (active.length) {
+      const s = songOf(active[0].songId);
+      pill.dataset.song = active[0].songId;
+      pill.innerHTML = `<span class="spin"></span>${s ? esc(s.title) + '：' : ''}楽譜・音源を送っています　${done} / ${upQ.length}`;
+      // その曲の画面を開いているときは、画面の中に出ているので帯は出さない
+      const up = $('clUpList');
+      pill.classList.toggle('show', !(up && up.dataset.song === active[0].songId));
+      return;
+    }
+    pill.classList.remove('show');
+    if (!upQ.length) return;
+    const bad = upQ.length - done;
+    toast(bad ? `${done}件 置きました。${bad}件は送れませんでした（曲の画面で「もう一度」）` : `✓ ${done}件 置きました`);
+    // 終わった分は列から出す（送れなかった分は残す）
+    for (let i = upQ.length - 1; i >= 0; i--) if (upQ[i].status === 'done') upQ.splice(i, 1);
+  }
+  function queueScoreFiles(songId, list, part) {
+    const s = songOf(songId);
+    if (!s || !list.length) return;
+    let skipped = 0;
+    list.forEach((f) => {
+      const key = upKey(songId, f);
+      const inQ = upQ.find((u) => u.key === key);
+      if (inQ && inQ.status !== 'err' && inQ.status !== 'big') { skipped++; return; }
+      if (s.files.some((x) => x.name === f.name && (x.part || '') === part)) { skipped++; return; }
+      if (inQ) upQ.splice(upQ.indexOf(inQ), 1);
+      upQ.push({ key, songId, file: f, name: f.name, part, status: f.size > UP_MAX ? 'big' : 'wait' });
+    });
+    refreshSongSheet(songId);
+    pumpUploads();
+    if (skipped) toast(`${skipped}件は、もう置いてある（送っている）ので とばしました`);
+  }
+  function retryUpload(key) {
+    const u = upQ.find((x) => x.key === key && x.status === 'err');
+    if (!u) return;
+    u.status = 'wait';
+    refreshSongSheet(u.songId);
+    pumpUploads();
+  }
+  function cancelUpload(key) {
+    const u = upQ.find((x) => x.key === key && x.status !== 'send' && x.status !== 'done');
+    if (!u) return;
+    upQ.splice(upQ.indexOf(u), 1);
+    refreshSongSheet(u.songId);
+    upProgress();
+  }
+  function pumpUploads() {
+    while (upQ.filter((u) => u.status === 'send').length < UP_PARALLEL) {
+      const u = upQ.find((x) => x.status === 'wait');
+      if (!u) break;
+      u.status = 'send';
+      sendOneUpload(u);
+    }
+    upProgress();
+  }
+  async function sendOneUpload(u) {
+    try {
+      const f = await shrinkPhoto(u.file);
+      if (f.size > UP_MAX) throw Object.assign(new Error('big'), { big: true });
+      const r = await ClubAPI.upload(f, f.name);
+      if (!r || !r.ok || !r.file) throw new Error('upload');
+      // 曲にのせるのは「すぐ画面に出す操作」：送る箱に入れて、うしろで順に保存（アプリを閉じても残る）
+      const ok = await act({ type: 'song-file-add', songId: u.songId, file: r.file, part: u.part || '' });
+      if (!ok) throw new Error('add');
+      u.status = 'done';
+      u.file = null;
+    } catch (e) {
+      u.status = e && e.big ? 'big' : 'err';
+    }
+    refreshSongSheet(u.songId);
+    pumpUploads();
+  }
+  window.clubUploading = () => upQ.some((u) => u.status === 'wait' || u.status === 'send');
+  window.addEventListener('beforeunload', (e) => {
+    if (window.clubUploading()) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   function proposeSong(e, s) {
     const body = `<p><b>${esc(s.title)}</b> を出します。</p>
