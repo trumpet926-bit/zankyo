@@ -2454,6 +2454,7 @@ a.cl-btn { text-decoration: none; }
   cursor: pointer; /* 吹き出しを押しても始まる（サンタさんのボタンの中） */
 }
 .xmas-call small { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #2f6e48; }
+.xmas-call small.xmas-call-sound { margin-top: 2px; color: #6b5a40; font-weight: 600; }
 .xmas-call.go { animation: none; }
 @keyframes xmas-call-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @media (min-width: 900px) and (orientation: landscape) { .xmas-santa.xmas-calling { bottom: calc(40px + env(safe-area-inset-bottom)); } }
