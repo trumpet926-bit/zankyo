@@ -132,7 +132,7 @@
 
   // ---------- トランペットのジングルベル（押したときだけ鳴る） ----------
   // 音楽：タカシさんの録音があればそれを、なければ作った音のジングルベル
-  const MUSIC_FILE = ''; // 録音が届いたら 'sounds/xmas-jingle.m4a' のように
+  const MUSIC_FILE = 'sounds/xmas-jingle.wav'; // タカシさんのトランペット（Daily Score で録音、2026-12-21）
   let music = null;
   let musicStarted = false;
   function loadMusic() {
