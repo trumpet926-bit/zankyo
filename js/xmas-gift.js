@@ -1,4 +1,4 @@
-// 12/24・12/25 だけのサプライズ：サンタさんがトナカイのそりで空を走ってきて、ホームにプレゼント箱を置いていく。
+// 12/24・12/25 だけのサプライズ：サンタさんが「そろそろ配りに行かないと」と呼ぶ → 押すとトナカイと空へ → そりでもどってきて、画面の真ん中にプレゼント箱を置いていく。
 // 箱を開けると、トランペットのジングルベルと紙ふぶき、そして自分あてのカード（js/xmas-cards.js、本人のアプリだけが開ける）
 // ためしに見るとき：アドレスの最後に ?xmas=1（その端末で 24・25 日のふりをする。?xmas=0 でもどす）
 
@@ -7,13 +7,14 @@
   if (q) localStorage.setItem('zankyo-xmas-test', q[1]);
   const d = new Date();
   const real = d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25);
-  if (!real && localStorage.getItem('zankyo-xmas-test') !== '1') return;
+  const PREVIEW = /\/preview\//.test(location.pathname); // お試し版：いつでも 24日のふり。開くたびに最初から
+  if (!real && !PREVIEW && localStorage.getItem('zankyo-xmas-test') !== '1') return;
   document.documentElement.classList.add('theme-xmas', 'xmas-day');
 
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const YEAR = d.getFullYear();
   const OPENED = `zankyo-xmas-opened-${YEAR}${real ? '' : '-test'}`; // ためしに開けても、本番の日は新しい箱
-  const FLEW = `zankyo-xmas-flew-${YEAR}-${d.getDate()}`; // そりは1回の起動につき1度だけ
+  const store = PREVIEW ? { getItem: () => null, setItem: () => {} } : localStorage; // お試し版は覚えない（開き直すと最初から）
   const SVG = window.XMAS_SVG || {};
 
   // サンタさんたちの特別なおしゃべり（押すたびに順番に）
@@ -24,10 +25,8 @@
     ['キラキラ✨', '今日のてっぺんの星はハイB♭', 'オーナメントは音符です', '来年もみんなと♪', 'ピカピカに光ってるでしょ'],
   ];
 
-  // ---------- そり：空を右から左へ ----------
-  function flyBy(then) {
-    if (calm || sessionStorage.getItem(FLEW)) return then();
-    sessionStorage.setItem(FLEW, '1');
+  // ---------- そり（サンタさんとトナカイ2頭） ----------
+  function makeSled() {
     const sled = document.createElement('div');
     sled.className = 'xmas-sled';
     sled.setAttribute('aria-hidden', 'true');
@@ -36,9 +35,76 @@
       <span class="xmas-sleigh"><svg viewBox="0 0 64 64">${SVG.santa || ''}</svg>
         <svg class="xmas-sleigh-body" viewBox="0 0 80 40"><path d="M6 6h52c10 0 14 8 14 16v6H14C8 28 6 20 6 12Z" fill="#c81e2a"/><path d="M14 22h58" stroke="#ffd54a" stroke-width="3"/><path d="M2 36h64c6 0 10-3 10-8" fill="none" stroke="#e3c26a" stroke-width="3.5" stroke-linecap="round"/><path d="M20 28v8M52 28v8" stroke="#e3c26a" stroke-width="3"/></svg>
       </span>`;
+    return sled;
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // 動きが終わるのを待つ（止まった端末でも先へ進めるように、時間がきたら次へ）
+  const anim = (el, frames, opt) => {
+    const a = el.animate(frames, Object.assign({ fill: 'forwards' }, opt));
+    return Promise.race([a.finished.catch(() => {}), wait((opt.duration || 0) + (opt.delay || 0) + 400)]);
+  };
+
+  // ---------- 箱を開けるまで：サンタさんが「そろそろ配りに行かないと」と呼ぶ ----------
+  // 押すと、トナカイと歩きだして空へ → そりで画面の真ん中にもどってきて、プレゼントを置いていく
+  function callSanta() {
+    const friends = document.querySelectorAll('.xmas-santa');
+    const santa = friends[0];
+    const deer = friends[1];
+    if (!santa) return placeBox(true, true);
+    const pair = [santa, deer].filter(Boolean);
+    pair.forEach((el) => el.classList.add('xmas-calling'));
+    const call = document.createElement('span');
+    call.className = 'xmas-call';
+    call.innerHTML = 'そろそろ、プレゼントを<br>配りに行かないと…🎁<small>サンタさんを押してね</small>';
+    santa.appendChild(call);
+    const go = async (ev) => {
+      ev.stopImmediatePropagation(); // いつもの「押すとしゃべる」は、このときはお休み
+      ev.preventDefault();
+      santa.removeEventListener('click', go, true);
+      call.textContent = 'よし、行ってくるぞ！';
+      call.classList.add('go');
+      if (!calm) {
+        const step = (x, y) => ({ transform: `translate(${x}px, ${y}px)` });
+        await Promise.all(pair.map((el) => anim(el, [step(0, 0), step(30, -8), step(60, 0), step(90, -8), step(120, 0), step(150, -8), step(180, 0)], { duration: 1700, easing: 'linear' }))); // とことこ
+        call.remove();
+        await Promise.all(pair.map((el, i) => anim(el, [step(180, 0), { transform: `translate(${innerWidth}px, -${innerHeight * 0.8}px) rotate(-25deg) scale(.5)` }], { duration: 900, delay: i * 120, easing: 'cubic-bezier(.55,0,.9,.45)' }))); // ピューッ
+        pair.forEach((el) => { el.style.visibility = 'hidden'; });
+        await wait(1000);
+        await sledBack();
+      } else {
+        call.remove();
+        placeBox(true, true);
+      }
+      // 仲間は、もとの場所へ（下からひょっこり）
+      pair.forEach((el) => {
+        el.getAnimations().forEach((a) => { if (!a.animationName) a.cancel(); });
+        el.classList.remove('xmas-calling');
+        el.style.visibility = '';
+        if (!calm) el.animate([{ transform: 'translateY(60px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 700, easing: 'ease-out' });
+      });
+    };
+    santa.addEventListener('click', go, true);
+  }
+
+  // そりが右から画面の真ん中へ来て止まり、箱を落として、左へ去っていく
+  async function sledBack() {
+    const sled = makeSled();
+    sled.classList.add('back');
+    const say = document.createElement('span');
+    say.className = 'xmas-sled-say';
+    say.textContent = 'プレゼントを持ってきたよ！🎁';
+    sled.appendChild(say);
     document.body.appendChild(sled);
-    sled.addEventListener('animationend', () => sled.remove());
-    setTimeout(then, 2300); // 真ん中あたりで箱を落とす
+    const W = innerWidth;
+    const stop = -(W / 2 + sled.offsetWidth / 2);
+    await anim(sled, [{ transform: 'translate(0, 50px) rotate(-4deg)' }, { transform: `translate(${stop}px, 0)` }], { duration: 2400, easing: 'cubic-bezier(.2,.7,.35,1)' });
+    say.classList.add('on');
+    await wait(900);
+    placeBox(true, true);
+    await wait(1500);
+    say.classList.remove('on');
+    await anim(sled, [{ transform: `translate(${stop}px, 0)` }, { transform: `translate(${-W - 300}px, -70px) rotate(-6deg)` }], { duration: 1900, easing: 'ease-in' });
+    sled.remove();
   }
 
   // ---------- プレゼント箱 ----------
@@ -55,8 +121,9 @@
         <path d="M32 18c-6-10-18-10-16-3 1 4 10 4 16 3Zm0 0c6-10 18-10 16-3-1 4-10 4-16 3Z" fill="#ffd54a" stroke="#d9a520" stroke-width="1.2"/>
       </g>
     </svg>`;
-  function placeBox(drop) {
-    if (localStorage.getItem(OPENED)) box.classList.add('opened');
+  function placeBox(drop, center) {
+    if (store.getItem(OPENED)) box.classList.add('opened');
+    if (center) box.classList.add('center'); // 開けるまでは画面の真ん中に大きく
     if (drop && !calm) box.classList.add('drop');
     document.body.appendChild(box);
   }
@@ -223,8 +290,8 @@
     setTimeout(confetti, 350);
     setTimeout(() => {
       showCard();
-      localStorage.setItem(OPENED, '1');
-      box.classList.remove('open');
+      store.setItem(OPENED, '1');
+      box.classList.remove('open', 'center');
       box.classList.add('opened');
       busy = false;
     }, 1100);
@@ -232,9 +299,9 @@
 
   function start() {
     if (!document.body) return setTimeout(start, 50);
-    const opened = !!localStorage.getItem(OPENED);
+    const opened = !!store.getItem(OPENED);
     if (opened) return placeBox(false);
-    flyBy(() => placeBox(true));
+    callSanta();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();

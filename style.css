@@ -2440,6 +2440,35 @@ a.cl-btn { text-decoration: none; }
 }
 @keyframes xmas-sled-bob { from { transform: translateY(0); } to { transform: translateY(-6px); } }
 
+/* 箱を開けるまで：サンタさん（とトナカイ）が上に出てきて、大きな吹き出しで呼ぶ */
+.xmas-santa.xmas-calling { z-index: 56; bottom: calc(96px + env(safe-area-inset-bottom)); animation: santa-call 1.4s ease-in-out infinite; }
+.xmas-santa.xmas-calling + .xmas-santa.xmas-calling { animation-delay: .35s; }
+@keyframes santa-call { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.xmas-call {
+  position: absolute; bottom: 74px; left: -2px; width: max-content; max-width: 250px;
+  padding: 10px 14px; border-radius: 16px 16px 16px 3px;
+  background: #fff; color: #b3202a; border: 2.5px solid #c81e2a;
+  font-size: 16px; font-weight: 800; line-height: 1.45; text-align: left;
+  box-shadow: 0 6px 18px rgba(0,0,0,.25);
+  animation: xmas-call-pulse 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.xmas-call small { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #2f6e48; }
+.xmas-call.go { animation: none; }
+@keyframes xmas-call-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@media (min-width: 900px) and (orientation: landscape) { .xmas-santa.xmas-calling { bottom: calc(40px + env(safe-area-inset-bottom)); } }
+
+/* もどってきたそり：画面の真ん中で止まって、しゃべる */
+.xmas-sled.back { animation: none; top: 24vh; }
+.xmas-sled.back > svg { width: 58px; height: 58px; }
+.xmas-sled-say {
+  position: absolute; bottom: 74px; left: 50%; transform: translate(-50%, 8px);
+  padding: 9px 14px; border-radius: 16px; background: #fff; color: #b3202a; border: 2.5px solid #c81e2a;
+  font-size: 16px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25);
+  opacity: 0; transition: opacity .3s, transform .3s;
+}
+.xmas-sled-say.on { opacity: 1; transform: translate(-50%, 0); }
+
 .xmas-gift {
   position: fixed; z-index: 3; right: 14px;
   bottom: calc(62px + env(safe-area-inset-bottom));
@@ -2455,6 +2484,9 @@ a.cl-btn { text-decoration: none; }
   box-shadow: 0 2px 6px rgba(0,0,0,.2);
 }
 .xmas-gift.opened { animation: none; }
+/* 開けるまでは画面の真ん中に大きく */
+.xmas-gift.center { z-index: 57; right: auto; bottom: auto; left: calc(50% - 60px); top: calc(46% - 60px); width: 120px; height: 120px; }
+.xmas-gift.center .xmas-gift-tag { bottom: 120px; right: 50%; transform: translateX(50%); padding: 6px 14px; border-radius: 14px; font-size: 16px; border: 2px solid #c81e2a; }
 .xmas-gift.opened .xmas-gift-tag { display: none; }
 .xmas-gift.drop { animation: xmas-gift-drop 1.1s cubic-bezier(.3,1.4,.6,1) both, xmas-gift-wiggle 2.8s ease-in-out 1.1s infinite; }
 .xmas-gift.open { animation: xmas-gift-shake 0.5s ease-in-out 2; }
