@@ -411,6 +411,7 @@ var ClubCore = (function () {
       return { ok: true };
     }
     if (type === 'decide') {
+      if (!owner) return fail('perm'); // 「決定」はタカシだけ（まちがえて押さないように）
       var cdc = findById(E.cands, op.id);
       if (!cdc) return fail('gone');
       cdc.decided = !!op.on;

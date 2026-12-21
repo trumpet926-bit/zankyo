@@ -968,7 +968,7 @@
     const cands = e.cands.slice().sort((a, b) => (b.decided - a.decided) || (b.votes.length - a.votes.length) || a.at - b.at);
     const open = cands.filter((c) => !c.decided);
     let body = '<div class="cl-card">';
-    body += '<div class="cl-muted cl-lead">👍 は何曲に付けてもOK。票は目安で、最後はだれかが「決定」を押します。</div>';
+    body += '<div class="cl-muted cl-lead">👍 は何曲に付けてもOK。票は目安で、最後はタカシが「決定」を押します。</div>';
     if (!cands.length) body += '<div class="cl-muted cl-center">まだ曲は出ていません。曲目リストから選ぶか、新しく書いて出してください。</div>';
     cands.forEach((c) => {
       const s = songOf(c.songId);
@@ -985,7 +985,7 @@
     });
     if (open.length >= 2 && open[0].votes.length === open[1].votes.length && open[0].votes.length > 0) {
       const tie = open.filter((c) => c.votes.length === open[0].votes.length).map((c) => (songOf(c.songId) || {}).title).filter(Boolean);
-      body += `<div class="cl-note">${esc(tie.join('、'))} が <b>同じ ${open[0].votes.length}票</b>。曲の雰囲気を見て、「…」から「決定」を押してください。</div>`;
+      body += `<div class="cl-note">${esc(tie.join('、'))} が <b>同じ ${open[0].votes.length}票</b>。曲の雰囲気を見て、タカシが「決定」します。</div>`;
     }
     if (isMember()) body += `<div class="cl-row"><button class="cl-btn y" data-act="cand-add">＋ 曲を出す</button></div>`;
     // 曲が決まったら、曲えらびをしまえる（あとで「曲目・譜割」の下から、もう一度ひらける）
@@ -1796,9 +1796,10 @@
         const c = e.cands.find((x) => x.id === rid(actEl.closest('[data-cand]').dataset.cand));
         const s = songOf(c.songId) || {};
         const items = [
-          { label: c.decided ? '「決定」を取り消す' : 'この曲で決定（みんなに知らせます）', run: () => act({ type: 'decide', eventId: e.id, id: c.id, on: !c.decided }, c.decided ? '取り消しました' : '決定しました。曲目に入れました') },
           { label: '曲のくわしいこと・楽譜', run: () => openSong(c.songId) },
         ];
+        // 「決定」はタカシだけ（ほかの人がまちがえて押さないように）
+        if (isOwner()) items.unshift({ label: c.decided ? '「決定」を取り消す' : 'この曲で決定（みんなに知らせます）', run: () => act({ type: 'decide', eventId: e.id, id: c.id, on: !c.decided }, c.decided ? '取り消しました' : '決定しました。曲目に入れました') });
         if (c.by === me() || isOwner() || e.by === me()) items.push({ label: '候補から外す', danger: true, run: () => act({ type: 'cand-delete', eventId: e.id, id: c.id }, '外しました') });
         return menu(s.title || '曲', items);
       }
