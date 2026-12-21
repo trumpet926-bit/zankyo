@@ -689,3 +689,4 @@ body.notice-open .main-tabs { z-index: 35; }
 .cl-up-pill.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .cl-up-pill .spin { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: cl-spin 0.8s linear infinite; flex: none; }
 @keyframes cl-spin { to { transform: rotate(360deg); } }
+.cl-file .cl-mine { font-style: normal; font-size: 11px; background: #E3B514; color: #222; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }

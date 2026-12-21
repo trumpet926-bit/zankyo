@@ -525,7 +525,7 @@
     // 自分の登録（名前・楽器を直せる）。タカシの端末には、メンバーの一覧も
     if (isMember()) {
       const m = st.members[me()];
-      html += `<div class="cl-card cl-me-card">${avatar(me(), 40)}<span class="cl-muted">あなたの登録</span><b>${esc(m.name)}</b>${m.part ? `<span class="cl-muted">${esc(m.part)}</span>` : ''}<button class="cl-btn o" data-act="me-edit">直す・アイコン</button></div>`;
+      html += `<div class="cl-card cl-me-card">${avatar(me(), 40)}<span class="cl-muted">あなたの登録</span><b>${esc(m.name)}</b>${m.part ? `<span class="cl-muted">${esc(PartOrder.label(m.part))}</span>` : ''}<button class="cl-btn o" data-act="me-edit">直す・アイコン</button></div>`;
     }
     if (isOwner()) html += `<button class="cl-card cl-share-app" data-act="members"><span class="cl-ask-ic">👥</span><span class="cl-ask-tx">メンバーの一覧（タカシだけ）<small>${Object.keys(st.members).length}人 ・ 名前を直す・二重の登録を消す</small></span><span class="cl-go">›</span></button>`;
     // アプリを人に紹介する（QRコードの画面。前は上の帯にあった）
@@ -946,7 +946,7 @@
     const members = Object.values(S().members);
     const groups = { yes: [], maybe: [], no: [], none: [] };
     members.forEach((m) => groups[e.attend[m.id] || 'none'].push(m));
-    const chip = (m) => `<span class="cl-chip${m.id === me() ? ' me' : ''}">${avatar(m.id, 20)}${esc(m.name)}${m.part ? `<small>${esc(m.part)}</small>` : ''}</span>`;
+    const chip = (m) => `<span class="cl-chip${m.id === me() ? ' me' : ''}">${avatar(m.id, 20)}${esc(m.name)}${m.part ? `<small>${esc(PartOrder.label(m.part))}</small>` : ''}</span>`;
     let body = `<div class="cl-card">`;
     if (past) {
       const names = groups.yes.map(chip).join('') || (e.program.some((p) => Object.keys(p.parts).length) ? [...new Set(e.program.flatMap((p) => Object.keys(p.parts)))].map((k) => `<span class="cl-chip">${avatar(k, 20)}${esc(nameOf(k))}</span>`).join('') : '<span class="cl-muted">記録なし</span>');
@@ -1257,10 +1257,19 @@
   const UP_PARALLEL = 2;
   const UP_MAX = 30 * 1024 * 1024;
   const upKey = (songId, f) => songId + '|' + f.name + '|' + f.size;
+  // 楽譜は「スコア → 木管 → 金管 → 打楽器 → ピアノなど → 歌 → 弦 → 音源」の順、同じ楽器は 1st・2nd・3rd の順に並べる。
+  // 自分のパートは上に動かさず「あなた」の印をつける（タカシさん 12-21：1stトランペットだけ前に出て、何の順かわからなかった）
   function songFilesHtml(s) {
     const myPart = isMember() ? (S().members[me()].part || '') : '';
-    const files = s.files.slice().sort((a, b) => (b.part === myPart) - (a.part === myPart));
-    return files.length ? files.map((f) => `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${/^audio\//.test(f.mime || '') ? '🎵' : '📄'} ${esc(f.part || f.name)}${f.part ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`).join('') : '<p class="cl-muted">まだありません</p>';
+    const mine = myPart ? PartOrder.info(myPart) : null;
+    const files = PartOrder.sort(s.files, (f) => f.part || f.name.replace(/\.\w+$/, ''), (f) => /^audio\//.test(f.mime || ''));
+    return files.length ? files.map((f) => {
+      const raw = f.part || f.name.replace(/\.\w+$/, '');
+      const label = PartOrder.label(raw);
+      const p = PartOrder.info(raw);
+      const isMine = mine && mine.known && p.known && mine.key === p.key;
+      return `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${/^audio\//.test(f.mime || '') ? '🎵' : '📄'} ${esc(label)}${isMine ? '<em class="cl-mine">あなた</em>' : ''}${label !== f.name ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`;
+    }).join('') : '<p class="cl-muted">まだありません</p>';
   }
   function upListHtml(songId) {
     const all = upQ.filter((u) => u.songId === songId);
@@ -1655,7 +1664,7 @@
   }
   function openMembers() {
     const list = Object.values(S().members).sort((a, b) => a.at - b.at);
-    const sh = sheet('メンバーの一覧', `<div class="cl-menu">${list.map((m) => `<button class="cl-menu-item" data-id="${esc(m.id)}">${esc(m.name)}${m.part ? `<span class="cl-muted">　${esc(m.part)}</span>` : ''}${m.id === me() ? '<span class="cl-muted">（あなた）</span>' : ''}</button>`).join('') || '<p class="cl-muted">まだだれも登録していません</p>'}</div>
+    const sh = sheet('メンバーの一覧', `<div class="cl-menu">${list.map((m) => `<button class="cl-menu-item" data-id="${esc(m.id)}">${esc(m.name)}${m.part ? `<span class="cl-muted">　${esc(PartOrder.label(m.part))}</span>` : ''}${m.id === me() ? '<span class="cl-muted">（あなた）</span>' : ''}</button>`).join('') || '<p class="cl-muted">まだだれも登録していません</p>'}</div>
       <p class="cl-muted">たたくと、名前を直したり、二重の登録を消したりできます。</p>`);
     sh.querySelectorAll('[data-id]').forEach((b) => b.addEventListener('click', () => editMember(b.dataset.id)));
   }

@@ -32,6 +32,7 @@ const FILES = [
   'js/edo-faces.js',
   'js/devlog.js',
   'js/notice.js',
+  'js/part-order.js',
   'js/club-core.js',
   'js/club-api.js',
   'js/club.js',
