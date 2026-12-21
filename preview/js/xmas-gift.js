@@ -55,7 +55,7 @@
     pair.forEach((el) => el.classList.add('xmas-calling'));
     const call = document.createElement('span');
     call.className = 'xmas-call';
-    call.innerHTML = 'そろそろ、プレゼントを<br>配りに行かないと…🎁<small>ここを押してね 🎅</small>';
+    call.innerHTML = 'そろそろ、プレゼントを<br>配りに行かないと…🎁<small>ここを押してね 🎅</small><small class="xmas-call-sound">🔊 押すと音楽が鳴ります</small>';
     santa.appendChild(call);
     loadMusic();
     const go = async (ev) => {
