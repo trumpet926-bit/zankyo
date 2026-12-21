@@ -55,12 +55,14 @@
     pair.forEach((el) => el.classList.add('xmas-calling'));
     const call = document.createElement('span');
     call.className = 'xmas-call';
-    call.innerHTML = 'そろそろ、プレゼントを<br>配りに行かないと…🎁<small>サンタさんを押してね</small>';
+    call.innerHTML = 'そろそろ、プレゼントを<br>配りに行かないと…🎁<small>ここを押してね 🎅</small>';
     santa.appendChild(call);
+    loadMusic();
     const go = async (ev) => {
       ev.stopImmediatePropagation(); // いつもの「押すとしゃべる」は、このときはお休み
       ev.preventDefault();
       santa.removeEventListener('click', go, true);
+      playMusic(); // 押したら、すぐ音楽スタート
       call.textContent = 'よし、行ってくるぞ！';
       call.classList.add('go');
       if (!calm) {
@@ -129,6 +131,22 @@
   }
 
   // ---------- トランペットのジングルベル（押したときだけ鳴る） ----------
+  // 音楽：タカシさんの録音があればそれを、なければ作った音のジングルベル
+  const MUSIC_FILE = ''; // 録音が届いたら 'sounds/xmas-jingle.m4a' のように
+  let music = null;
+  let musicStarted = false;
+  function loadMusic() {
+    if (MUSIC_FILE && !music) { try { music = new Audio(MUSIC_FILE); music.preload = 'auto'; } catch (e) { music = null; } }
+  }
+  function playMusic() {
+    musicStarted = true;
+    loadMusic();
+    if (music) {
+      music.currentTime = 0;
+      music.play().catch(() => jingle());
+    } else jingle();
+  }
+
   function jingle() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -286,7 +304,7 @@
     busy = true;
     box.classList.remove('drop');
     box.classList.add('open');
-    jingle();
+    if (!musicStarted) playMusic(); // サンタさんのところで鳴らしていなければ、ここで
     setTimeout(confetti, 350);
     setTimeout(() => {
       showCard();
