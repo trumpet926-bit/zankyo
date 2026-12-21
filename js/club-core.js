@@ -471,6 +471,28 @@ var ClubCore = (function () {
       else E.sched.push(item);
       return { ok: true, notify: { title: E.title + '：' + pdc.title + 'が決まりました', body: pdc.dates[idx] + (item.place ? '　' + item.place : '') } };
     }
+    // 決める前なら、候補の日・題・場所・しめきりを直せる（同じ候補の答えはそのまま残す）
+    if (type === 'poll-edit') {
+      var ped = findById(E.polls, op.pollId);
+      if (!ped) return fail('gone');
+      if (ped.decided) return fail('decided');
+      if (!(canManage || ped.by === me)) return fail('perm');
+      var nd = arr(op.dates).map(function (d) { return str(d, 40); }).filter(Boolean).slice(0, 20);
+      if (!nd.length) return fail('dates');
+      var oldDates = ped.dates;
+      var added = nd.filter(function (d) { return oldDates.indexOf(d) < 0; });
+      var moveAns = function (a) {
+        var na = {};
+        nd.forEach(function (d, i) { var j = oldDates.indexOf(d); if (j >= 0 && a[j]) na[i] = a[j]; });
+        return na;
+      };
+      Object.keys(ped.answers).forEach(function (k) { ped.answers[k] = moveAns(ped.answers[k]); });
+      ped.dates = nd;
+      if (op.title != null) ped.title = str(op.title, LIMIT.title) || ped.title;
+      if (op.place != null) ped.place = str(op.place, LIMIT.short);
+      if (op.deadline != null) ped.deadline = op.deadline && validDate(op.deadline) ? String(op.deadline) : '';
+      return { ok: true, notify: added.length ? { title: E.title + '：' + ped.title + 'の候補の日が増えました', body: added.join('、') + ' に ○△× で答えてください' } : null };
+    }
     if (type === 'poll-delete') {
       var pdl = findById(E.polls, op.pollId);
       if (!pdl) return { ok: true };

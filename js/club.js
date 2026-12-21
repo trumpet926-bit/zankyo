@@ -105,13 +105,14 @@
     title: '名前を入れてください。', date: '日にちの形がちがいます。', shares: '割る人を1人以上選んでください。', empty: '何か書くか、写真を選んでください。',
     dates: '候補の日を1つ以上入れてください。', name: '名前を入れてください。',
     'dup-song': '同じ名前の曲が、もう曲目リストにあります。',
+    decided: 'もう日にちが決まっているので、直せません。',
   };
 
   // すぐ画面に出してよい軽い操作（出欠・投票・○△×・見たよ・受け取りの印など）：
   // 押した瞬間にこの端末で同じ決まり（ClubCore）を当てて描き直し、受け取り口へはうしろで順に送る
   const QUICK = new Set([
     'attend', 'vote', 'poll-answer', 'post-like', 'money-paid', 'decide', 'program-order', 'part-set', 'notice-tag',
-    'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete',
+    'cand-add', 'cand-delete', 'song-add', 'song-edit', 'poll-create', 'poll-decide', 'poll-delete', 'poll-edit',
     'sched-add', 'sched-edit', 'sched-delete', 'money-add', 'money-edit', 'money-delete',
     'program-add', 'program-remove', 'event-create', 'event-edit', 'post-comment', 'post-comment-delete', 'post-delete',
     'member-edit', 'member-delete', 'post-archive', 'cands-close', 'song-file-add',
@@ -996,10 +997,15 @@
   }
 
   // 日程（調整さん式）と予定
+  // 「終わった日程調整」を開いたままにする（60秒ごとの描き直しで閉じないように）
+  let pollsDoneOpen = false;
+  document.addEventListener('toggle', (ev) => { if (ev.target.classList && ev.target.classList.contains('cl-polls-done')) pollsDoneOpen = ev.target.open; }, true);
   function pollsSection(e) {
     const members = Object.values(S().members);
     let body = '';
-    e.polls.slice().sort((a, b) => (!!a.decided - !!b.decided) || b.at - a.at).forEach((p) => {
+    // 決まった日程調整はたたむ（決まった日は下の「予定」に入っている）
+    const card = (p) => {
+      let body = '';
       const counts = p.dates.map((_, i) => {
         let o = 0, s = 0, x = 0;
         Object.values(p.answers).forEach((a) => { if (a[i] === 'o') o++; else if (a[i] === 's') s++; else if (a[i] === 'x') x++; });
@@ -1024,8 +1030,13 @@
         ${!p.decided && isMember() ? `<div class="cl-row"><input class="cl-poll-note" maxlength="200" placeholder="ひとこと（例：午後からなら行けます）" value="${esc(p.notes[me()] || '')}"><button class="cl-btn o" data-act="poll-note">送る</button></div>
           <div class="cl-row"><button class="cl-btn y" data-act="poll-decide">日にちを決める</button><span class="cl-muted">→ 予定に入って、みんなに知らせが届きます</span></div>` : ''}
       </div>`;
-    });
+      return body;
+    };
+    const openPolls = e.polls.filter((p) => !p.decided).sort((a, b) => b.at - a.at);
+    const donePolls = e.polls.filter((p) => p.decided).sort((a, b) => (b.decided.at || b.at) - (a.decided.at || a.at));
+    body += openPolls.map(card).join('');
     if (isMember()) body += `<div class="cl-row"><button class="cl-btn y" data-act="poll-new">＋ 日程調整をはじめる</button></div>`;
+    if (donePolls.length) body += `<details class="cl-who cl-polls-done"${pollsDoneOpen ? ' open' : ''}><summary>終わった日程調整を見る（${donePolls.length}）</summary><div class="cl-muted">決まった日は、下の「予定」に入っています。</div>${donePolls.map(card).join('')}</details>`;
 
     // 予定
     const t = today();
@@ -1466,16 +1477,24 @@
   }
 
   // ---------- 日程調整・予定 ----------
-  function newPoll(e) {
-    const row = (v) => `<div class="cl-date-row"><input type="date" class="pd" value="${esc(v || '')}"><input type="time" class="pt"><button class="cl-link" data-rm>外す</button></div>`;
-    const sh = sheet('日程調整をはじめる', `
-      <label class="cl-field"><span>何の日程？</span><input id="clPlTitle" maxlength="60" value="練習" placeholder="例：2月の練習、打ち上げ"></label>
-      <div class="cl-seg small" id="clPlKind">${[['practice', '練習'], ['party', '打ち上げ'], ['concert', '本番'], ['other', 'そのほか']].map(([k, l], i) => `<button data-v="${k}" class="${i === 0 ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="cl-field"><span>候補の日（時間はなくてもOK）</span><div id="clPlDates">${row()}${row()}${row()}</div><button class="cl-link" id="clPlAdd">＋ 候補を足す</button></div>
-      <label class="cl-field"><span>場所（わかれば）</span><input id="clPlPlace" maxlength="120"></label>
-      <label class="cl-field"><span>しめきり</span><input id="clPlDeadline" type="date"></label>
-      <button class="cl-btn y wide" id="clPlGo">はじめる（みんなに知らせます）</button>`);
-    let kind = 'practice';
+  // 日程調整をはじめる／直す（p があれば直す。決める前だけ）
+  function newPoll(e, p) {
+    const edit = !!p;
+    const row = (v) => {
+      const m = /^(\d{4}-\d{2}-\d{2})(?:（.）)?(?:\s*(\d{1,2}:\d{2})〜?)?/.exec(v || '');
+      const d = m ? m[1] : '', t = m && m[2] ? m[2].padStart(5, '0') : '';
+      return `<div class="cl-date-row"${v ? ` data-orig="${esc(v)}" data-od="${esc(d)}" data-ot="${esc(t)}"` : ''}><input type="date" class="pd" value="${esc(d)}"><input type="time" class="pt" value="${esc(t)}"><button class="cl-link" data-rm>外す</button></div>`;
+    };
+    const KINDS = [['practice', '練習'], ['party', '打ち上げ'], ['concert', '本番'], ['other', 'そのほか']];
+    let kind = edit ? p.kind : 'practice';
+    const sh = sheet(edit ? '日程調整を直す' : '日程調整をはじめる', `
+      <label class="cl-field"><span>何の日程？</span><input id="clPlTitle" maxlength="60" value="${esc(edit ? p.title : '練習')}" placeholder="例：2月の練習、打ち上げ"></label>
+      ${edit ? '' : `<div class="cl-seg small" id="clPlKind">${KINDS.map(([k, l]) => `<button data-v="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+      <div class="cl-field"><span>候補の日（時間はなくてもOK）</span><div id="clPlDates">${edit ? p.dates.map(row).join('') : row() + row() + row()}</div><button class="cl-link" id="clPlAdd">＋ 候補を足す</button></div>
+      ${edit ? '<div class="cl-muted">そのままの候補は、みんなの答えも残ります。日にち・時間を変えた候補と外した候補は、答えが消えます。足した日は、みんなに知らせが届きます。</div>' : ''}
+      <label class="cl-field"><span>場所（わかれば）</span><input id="clPlPlace" maxlength="120" value="${esc(edit ? p.place || '' : '')}"></label>
+      <label class="cl-field"><span>しめきり</span><input id="clPlDeadline" type="date" value="${esc(edit ? p.deadline || '' : '')}"></label>
+      <button class="cl-btn y wide" id="clPlGo">${edit ? 'この内容で直す' : 'はじめる（みんなに知らせます）'}</button>`);
     sh.querySelectorAll('#clPlKind button').forEach((b) => b.addEventListener('click', () => {
       kind = b.dataset.v;
       sh.querySelectorAll('#clPlKind button').forEach((x) => x.classList.toggle('on', x === b));
@@ -1488,11 +1507,16 @@
       const dates = [...sh.querySelectorAll('.cl-date-row')].map((r) => {
         const d = r.querySelector('.pd').value;
         if (!d) return '';
-        const dt = new Date(d + 'T00:00:00');
         const t = r.querySelector('.pt').value;
+        // 変えていない候補は元の書き方のまま（答えを残すため）
+        if (r.dataset.orig && d === r.dataset.od && t === r.dataset.ot) return r.dataset.orig;
+        const dt = new Date(d + 'T00:00:00');
         return `${d}（${WEEK[dt.getDay()]}）${t ? ' ' + t + '〜' : ''}`;
-      }).filter(Boolean);
-      const r = await act({ type: 'poll-create', eventId: e.id, title: sh.querySelector('#clPlTitle').value, kind, dates, place: sh.querySelector('#clPlPlace').value, deadline: sh.querySelector('#clPlDeadline').value }, '日程調整をはじめました');
+      }).filter(Boolean).filter((d, i, a) => a.indexOf(d) === i);
+      const base = { title: sh.querySelector('#clPlTitle').value, dates, place: sh.querySelector('#clPlPlace').value, deadline: sh.querySelector('#clPlDeadline').value };
+      const r = edit
+        ? await act(Object.assign({ type: 'poll-edit', eventId: e.id, pollId: p.id }, base), '直しました')
+        : await act(Object.assign({ type: 'poll-create', eventId: e.id, kind }, base), '日程調整をはじめました');
       if (r) closeSheet();
     });
   }
@@ -1948,6 +1972,7 @@
         const p = e.polls.find((x) => x.id === rid(actEl.closest('[data-poll]').dataset.poll));
         const items = [];
         if (!p.decided && isMember()) items.push({ label: '日にちを決める', run: () => decidePoll(e, p) });
+        if (!p.decided && (p.by === me() || isOwner() || e.by === me())) items.push({ label: '候補の日・場所・しめきりを直す', run: () => newPoll(e, p) });
         if (p.by === me() || isOwner() || e.by === me()) items.push({ label: 'この日程調整を消す', danger: true, run: () => act({ type: 'poll-delete', eventId: e.id, pollId: p.id }, '消しました') });
         return items.length ? menu(p.title, items) : null;
       }

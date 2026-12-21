@@ -308,6 +308,8 @@ table.cl-mx { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-
 .cl-osx button.on.x { background: #9C948A; border-color: #9C948A; color: #fff; }
 .cl-who { margin-top: 8px; font-size: 13px; }
 .cl-who summary { cursor: pointer; color: var(--cl-teal); padding: 4px 0; }
+.cl-polls-done { margin: 4px 0 14px; }
+.cl-polls-done > .cl-card { margin-top: 8px; }
 .cl-poll-note { font-size: 14px !important; }
 
 /* 曲目・譜割 */
