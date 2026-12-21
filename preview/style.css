@@ -2451,7 +2451,7 @@ a.cl-btn { text-decoration: none; }
   font-size: 16px; font-weight: 800; line-height: 1.45; text-align: left;
   box-shadow: 0 6px 18px rgba(0,0,0,.25);
   animation: xmas-call-pulse 1.8s ease-in-out infinite;
-  pointer-events: none;
+  cursor: pointer; /* 吹き出しを押しても始まる（サンタさんのボタンの中） */
 }
 .xmas-call small { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #2f6e48; }
 .xmas-call.go { animation: none; }
