@@ -64,6 +64,16 @@
   setInterval(check, 30 * 60 * 1000);
   setInterval(tryApply, 5000); // 演奏などが終わったら更新する
 
+  // 眠ったまま日付をまたいだとき：その日だけの画面に合わせて、一度読み込み直す（保存したファイルは消さない）
+  const specialDay = () => { const d = new Date(); return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25); };
+  const openedSpecial = specialDay();
+  function checkDay() {
+    if (document.visibilityState !== 'visible' || specialDay() === openedSpecial || busy()) return;
+    location.reload();
+  }
+  document.addEventListener('visibilitychange', checkDay);
+  setInterval(checkDay, 5000); // 演奏や入力の最中だったら、終わってから
+
   // 更新したあとに一度だけ知らせる
   try {
     const last = localStorage.getItem(LAST_VERSION_KEY);
