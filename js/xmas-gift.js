@@ -6,7 +6,8 @@
   const q = location.search.match(/[?&]xmas=([01])\b/);
   if (q) localStorage.setItem('zankyo-xmas-test', q[1]);
   const d = new Date();
-  const real = d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25);
+  const CARD_YEAR = 2026; // カードの文を書いた年。この年だけ出す（また出すときは、カードを書き直してからこの年を変える）
+  const real = d.getFullYear() === CARD_YEAR && d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25);
   const PREVIEW = /\/preview\//.test(location.pathname); // お試し版：いつでも 24日のふり。開くたびに最初から
   if (!real && !PREVIEW && localStorage.getItem('zankyo-xmas-test') !== '1') return;
   document.documentElement.classList.add('theme-xmas', 'xmas-day');
