@@ -1270,15 +1270,36 @@
   const upKey = (songId, f) => songId + '|' + f.name + '|' + f.size;
   // 楽譜は「スコア → 木管 → 金管 → 打楽器 → ピアノなど → 歌 → 弦 → 音源」の順、同じ楽器は 1st・2nd・3rd の順に並べる。
   // 自分のパートは上に動かさず「あなた」の印をつける（タカシさん 12-21：1stトランペットだけ前に出て、何の順かわからなかった）
+  // どれが自分のパートかは、これからのイベントの譜割を先に見る（「子守り」など楽譜のない役なら印なし）。
+  // 譜割に自分がまだ書かれていない曲だけ、登録のパートで見る（タカシさん 12-29：出ない曲にも「あなた」が付いていた）
+  function myPartsFor(songId) {
+    if (!isMember()) return [];
+    const m = S().members[me()];
+    const set = [];
+    Object.values(S().events).forEach((e) => {
+      if (ClubCore.isPast(e, now())) return;
+      e.program.forEach((p) => {
+        if (p.songId !== songId) return;
+        Object.keys(p.parts).forEach((k) => { if (p.parts[k] && (k === me() || nameOf(k) === m.name)) set.push(p.parts[k]); });
+      });
+    });
+    return set.length ? set : (m.part ? [m.part] : []);
+  }
+  function samePart(a, b) {
+    const x = PartOrder.info(a);
+    const y = PartOrder.info(b);
+    // 「サックス」とだけ書いてある楽譜は、「A.SAX」などの人にも印をつける
+    if (x.known && y.known && x.num === y.num && /サックス$/.test(x.name) && /サックス$/.test(y.name) && (x.name === 'サックス' || y.name === 'サックス')) return true;
+    if (x.known || y.known) return x.known && y.known && x.key === y.key;
+    return !!searchKey(a) && searchKey(a) === searchKey(b); // 「Part 4」と「part4」など
+  }
   function songFilesHtml(s) {
-    const myPart = isMember() ? (S().members[me()].part || '') : '';
-    const mine = myPart ? PartOrder.info(myPart) : null;
+    const mine = myPartsFor(s.id);
     const files = PartOrder.sort(s.files, (f) => f.part || f.name.replace(/\.\w+$/, ''), (f) => /^audio\//.test(f.mime || ''));
     return files.length ? files.map((f) => {
       const raw = f.part || f.name.replace(/\.\w+$/, '');
       const label = PartOrder.label(raw);
-      const p = PartOrder.info(raw);
-      const isMine = mine && mine.known && p.known && mine.key === p.key;
+      const isMine = mine.some((x) => samePart(x, raw));
       return `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${/^audio\//.test(f.mime || '') ? '🎵' : '📄'} ${esc(label)}${isMine ? '<em class="cl-mine">あなた</em>' : ''}${label !== f.name ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`;
     }).join('') : '<p class="cl-muted">まだありません</p>';
   }
