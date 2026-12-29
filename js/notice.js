@@ -686,9 +686,13 @@
       // 最後に送ったときに届かなかった端末
       if (d.lastError) trouble.push(`${name}（${d.lastError}）`);
     });
-    const off = Object.keys(r.members || {})
+    // 今の登録メンバーだけを見る（前の名前・テスト用の名前は、読んだ記録に残っていても出さない）。
+    // 名簿がまだ読めていないときだけ、記録にある名前をそのまま出す
+    const roster = window.ClubUI && window.ClubUI.loaded() ? window.ClubUI.memberNames() : [];
+    const seenAt = r.members || {};
+    const off = (roster.length ? roster : Object.keys(seenAt))
       .filter((name) => !on[name])
-      .sort((a, b) => r.members[b] - r.members[a]);
+      .sort((a, b) => (seenAt[b] || 0) - (seenAt[a] || 0));
     const line = (cls, label, names) => {
       const p = document.createElement('p');
       p.className = `notice-status ${cls}`;
