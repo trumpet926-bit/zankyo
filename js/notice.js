@@ -184,6 +184,7 @@
     }
     return pdfjsReady;
   }
+  window.loadPdfjs = loadPdfjs; // 楽譜を見る画面（score-view.js）でも使う
   async function pdfThumb(blob) {
     const pdfjs = await loadPdfjs();
     const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;

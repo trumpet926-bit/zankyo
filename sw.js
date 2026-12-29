@@ -35,6 +35,7 @@ const FILES = [
   'js/part-order.js',
   'js/club-core.js',
   'js/club-api.js',
+  'js/score-view.js',
   'js/club.js',
   'js/sync.js',
   'js/sync-ui.js',

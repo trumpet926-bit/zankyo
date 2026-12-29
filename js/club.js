@@ -246,7 +246,7 @@
   }
   window.addEventListener('online', () => flush());
   // 新しい版への切りかえ（update.js）は、書いている途中・送っている途中は待ってもらう
-  window.clubBusy = () => !!$('clSheet') || outbox.length > 0 || typing() || window.clubUploading();
+  window.clubBusy = () => !!$('clSheet') || ScoreView.isOpen() || outbox.length > 0 || typing() || window.clubUploading();
 
   // 操作を送る。うまくいったら画面を描き直す
   async function act(o, okMsg) {
@@ -1240,7 +1240,7 @@
     const sh = sheet('曲', body);
     sh.addEventListener('click', (ev) => {
       const fb = ev.target.closest('[data-file]');
-      if (fb) openFile(fb.dataset.file, fb.dataset.name);
+      if (fb) openSongFile(s.id, fb.dataset.file, fb.dataset.name);
       const del = ev.target.closest('[data-act="song-file-del"]');
       if (del) act({ type: 'song-file-delete', songId: del.dataset.song, fileId: del.dataset.id }, '外しました').then(() => refreshSongSheet(s.id));
       const rt = ev.target.closest('[data-up-retry]');
@@ -1293,14 +1293,43 @@
     if (x.known || y.known) return x.known && y.known && x.key === y.key;
     return !!searchKey(a) && searchKey(a) === searchKey(b); // 「Part 4」と「part4」など
   }
+  // 楽譜・音源を押したとき：楽譜を見ながら音源を聞ける画面で開く。楽譜がない曲の音源や、そのほかのファイルは今までどおり
+  function fileKind(f) {
+    const mime = f.mime || '';
+    if (/^audio\//.test(mime) || /\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(f.name)) return 'audio';
+    if (/pdf|^image\//.test(mime) || /\.pdf$/i.test(f.name)) return 'score';
+    return '';
+  }
+  function openSongFile(songId, id, name) {
+    const s = songOf(songId);
+    const files = s ? sortSongFiles(s).filter(fileKind) : [];
+    if (!files.some((f) => f.id === id) || !files.some((f) => fileKind(f) === 'score')) return openFile(id, name);
+    const mine = myPartsFor(s.id);
+    const labels = files.map((f) => PartOrder.label(partText(f)));
+    ScoreView.open({
+      title: s.title,
+      fileId: id,
+      openOutside: openFile,
+      files: files.map((f, i) => ({
+        id: f.id,
+        name: f.name,
+        kind: fileKind(f),
+        mine: fileKind(f) === 'score' && mine.some((x) => samePart(x, partText(f))),
+        // 同じ名前が2つ以上あるときは、ファイルの名前で見分ける
+        label: labels.filter((l) => l === labels[i]).length > 1 ? `${labels[i]}（${f.name.replace(/\.\w+$/, '')}）` : labels[i],
+      })),
+    });
+  }
+  const partText = (f) => f.part || f.name.replace(/\.\w+$/, '');
+  const sortSongFiles = (s) => PartOrder.sort(s.files, partText, (f) => fileKind(f) === 'audio');
   function songFilesHtml(s) {
     const mine = myPartsFor(s.id);
-    const files = PartOrder.sort(s.files, (f) => f.part || f.name.replace(/\.\w+$/, ''), (f) => /^audio\//.test(f.mime || ''));
+    const files = sortSongFiles(s);
     return files.length ? files.map((f) => {
-      const raw = f.part || f.name.replace(/\.\w+$/, '');
+      const raw = partText(f);
       const label = PartOrder.label(raw);
       const isMine = mine.some((x) => samePart(x, raw));
-      return `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${/^audio\//.test(f.mime || '') ? '🎵' : '📄'} ${esc(label)}${isMine ? '<em class="cl-mine">あなた</em>' : ''}${label !== f.name ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`;
+      return `<div class="cl-file-row"><button class="cl-file" data-file="${esc(f.id)}" data-name="${esc(f.name)}">${fileKind(f) === 'audio' ? '🎵' : '📄'} ${esc(label)}${isMine ? '<em class="cl-mine">あなた</em>' : ''}${label !== f.name ? `<small>${esc(f.name)}</small>` : ''}</button>${f.by === me() || isOwner() ? `<button class="cl-link" data-act="song-file-del" data-song="${esc(s.id)}" data-id="${esc(f.id)}">外す</button>` : ''}</div>`;
     }).join('') : '<p class="cl-muted">まだありません</p>';
   }
   function upListHtml(songId) {
