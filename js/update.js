@@ -65,7 +65,12 @@
   setInterval(tryApply, 5000); // 演奏などが終わったら更新する
 
   // 眠ったまま日付をまたいだとき：その日だけの画面に合わせて、一度読み込み直す（保存したファイルは消さない）
-  const specialDay = () => { const d = new Date(); return d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25); };
+  const specialDay = () => {
+    const d = new Date();
+    if (d.getMonth() === 11 && (d.getDate() === 24 || d.getDate() === 25)) return 'xmas';
+    if (d.getFullYear() === 2027 && d.getMonth() === 0 && d.getDate() <= 3) return `newyear${d.getDate()}`; // club.js の newYearCard と同じ日
+    return '';
+  };
   const openedSpecial = specialDay();
   function checkDay() {
     if (document.visibilityState !== 'visible' || specialDay() === openedSpecial || busy()) return;

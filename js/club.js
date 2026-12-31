@@ -470,6 +470,7 @@
       root.innerHTML = html;
       return;
     }
+    html += newYearCard();
     if (!isMember()) html += registerCard();
     html += cmBand();
 
@@ -539,6 +540,37 @@
     html += `<button class="cl-genten-link" data-act="genten"><span class="cl-genten-line"></span>${gentenRipple()}<span class="cl-genten-t">この場所の原点</span></button>`;
     root.innerHTML = html;
     loadThumbs(root);
+  }
+
+  // ---------- お正月（2027年1月1日〜3日だけ、ホームのいちばん上。文はタカシの言葉。2027年は未年なので、ひつじがラッパを吹く） ----------
+  function newYearCard() {
+    const d = new Date();
+    if (d.getFullYear() !== 2027 || d.getMonth() !== 0 || d.getDate() > 3) return '';
+    const colors = ['#E4572E', '#E3B514', '#FFFFFF', '#3E86B0', '#F29CA8'];
+    const confetti = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37 + 5) % 98}%;background:${colors[i % 5]};animation-duration:${6 + (i % 5)}s;animation-delay:-${(i * 1.7) % 9}s"></i>`).join('');
+    return `<div class="cl-newyear">
+      <button class="cl-newyear-scene" data-act="newyear" aria-label="ラッパを吹くひつじ">
+        <img src="icons/newyear-2027.jpg" width="1308" height="736" alt="">
+        <span class="cl-newyear-say">メェ〜 いい音の年に！</span>
+      </button>
+      <div class="cl-newyear-body">
+        <div class="cl-newyear-day">2027 お正月 ・ ${['元日', '二日', '三日'][d.getDate() - 1]}</div>
+        <h2 class="cl-newyear-lead">今年もよろしく<br>お願いいたします</h2>
+        <p>ブルーフェスに向けて、編曲をしました。<br>ちょっと難易度は高めですが、それぞれができる範囲で頑張っていただけたら大丈夫です。ご負担にならない範囲で、やれればと思っています。</p>
+        <p class="cl-newyear-smile">楽しく、みんなで笑いましょう！</p>
+        <p>今年も頑張りましょう。<br>どうぞよろしくお願いします。</p>
+        <div class="cl-newyear-sign">タカシ</div>
+      </div>
+      <div class="cl-newyear-confetti" aria-hidden="true">${confetti}</div>
+    </div>`;
+  }
+  // ひつじを押すと、はねて、ひとこと
+  function newYearHop() {
+    const c = document.querySelector('.cl-newyear');
+    if (!c) return;
+    c.classList.remove('hop');
+    void c.offsetWidth;
+    c.classList.add('hop');
   }
 
   function registerCard() {
@@ -1977,6 +2009,7 @@
       case 'songs': return go({ view: 'songs' });
       case 'back': return go({ view: 'events' });
       case 'genten': return go({ view: 'genten' });
+      case 'newyear': return newYearHop();
       case 'back-past': return go({ view: 'home' });
       case 'back-event': return go({ view: 'event', id: route.pick });
       case 'song-filter': songFilter = actEl.dataset.v; return render();

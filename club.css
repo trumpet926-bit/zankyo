@@ -719,3 +719,26 @@ body.notice-open .main-tabs { z-index: 35; }
 @media (min-width: 900px) and (orientation: landscape) {
   .sv-pg { flex-basis: 50%; border-right: 3px solid #DDE8EE; }
 }
+
+/* ---------- お正月（2027年1月1日〜3日だけ。js/club.js の newYearCard） ---------- */
+.cl-newyear { position: relative; overflow: hidden; margin: 0 0 18px; border-radius: 20px; border: 3px solid #C8322B; background: #FBF6EA; color: #1B1D21; box-shadow: 0 4px 16px rgba(200, 50, 43, 0.18); }
+.cl-newyear-scene { position: relative; display: block; width: 100%; padding: 0; border: 0; overflow: hidden; background: #F9C98B; font: inherit; cursor: pointer; }
+.cl-newyear-scene img { display: block; width: 100%; height: auto; max-height: 380px; object-fit: cover; object-position: 50% 100%; transform-origin: 52% 90%; }
+.cl-newyear-say { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 16px; background: #fff; color: #C8322B; font-size: 14px; font-weight: 700; white-space: nowrap; opacity: 0; }
+.cl-newyear.hop .cl-newyear-scene img { animation: cl-ny-hop 0.5s ease-out 2; }
+.cl-newyear.hop .cl-newyear-say { animation: cl-ny-say 2.8s ease-out; }
+.cl-newyear-body { padding: 18px 20px 18px; text-align: center; }
+.cl-newyear-day { display: inline-block; padding: 3px 14px; border-radius: 12px; background: #C8322B; color: #fff; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; }
+.cl-newyear-lead { margin: 12px 0 14px; color: #C8322B; font-size: 24px; font-weight: 700; line-height: 1.45; letter-spacing: 0.06em; }
+.cl-newyear-body p { max-width: 32em; margin: 0 auto 0.9em; font-size: 15px; line-height: 1.85; text-align: left; }
+.cl-newyear-body .cl-newyear-smile { color: #1450B4; font-size: 18px; font-weight: 700; text-align: center; }
+.cl-newyear-sign { max-width: 32em; margin: 0 auto; font-size: 16px; font-weight: 700; letter-spacing: 0.15em; text-align: right; }
+.cl-newyear-confetti { position: absolute; inset: 0; pointer-events: none; }
+.cl-newyear-confetti i { position: absolute; top: -14px; width: 7px; height: 11px; border-radius: 1px; opacity: 0.8; animation: cl-ny-fall 8s linear infinite; }
+@keyframes cl-ny-fall { to { transform: translate(18px, 620px) rotate(620deg); opacity: 0.25; } }
+@keyframes cl-ny-hop { 50% { transform: scale(1.06); } }
+@keyframes cl-ny-say { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cl-newyear.hop .cl-newyear-scene img { animation: none; }
+  .cl-newyear-confetti { display: none; }
+}
