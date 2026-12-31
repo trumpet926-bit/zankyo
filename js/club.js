@@ -40,6 +40,15 @@
     const y = withYear || m[1] !== today().slice(0, 4) ? `${m[1]}年` : '';
     return `${y}${Number(m[2])}月${Number(m[3])}日（${WEEK[dt.getDay()]}）`;
   }
+  // 祝日の名前（祝日でなければ何も出さない）
+  const holTag = (d) => { const h = Holidays.name(d); return h ? ` <span class="cl-hol">${esc(h)}</span>` : ''; };
+  // 日にちを選ぶ欄の下に出す「月曜日・成人の日」
+  function dayNote(d) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || '')) return '';
+    const w = new Date(d + 'T00:00:00').getDay();
+    const h = Holidays.name(d);
+    return `<span class="${h || w === 0 ? 'hol' : w === 6 ? 'sat' : ''}">${WEEK[w]}曜日${h ? '・' + esc(h) : ''}</span>`;
+  }
   function fmtAgo(t) {
     const s = Math.max(0, (now() - t) / 1000);
     if (s < 60) return 'たった今';
@@ -447,7 +456,7 @@
     return `<div class="cl-card cl-sched" data-go-event="${esc(x.e.id)}">
       <div class="cl-date k-${x.kind}"><span>${m ? Number(m[2]) + '月' : ''}</span><b>${m ? Number(m[3]) : '?'}</b><span>${dt ? WEEK[dt.getDay()] : ''}</span></div>
       <div class="cl-sched-body">
-        <div class="cl-kind k-${x.kind}">${KIND[x.kind] || '予定'}${d === 0 ? ' ・ 今日' : d === 1 ? ' ・ あした' : ''}</div>
+        <div class="cl-kind k-${x.kind}">${KIND[x.kind] || '予定'}${d === 0 ? ' ・ 今日' : d === 1 ? ' ・ あした' : ''}</div>${holTag(x.date)}
         <div class="cl-sched-main">${esc([x.time, x.place].filter(Boolean).join('　') || x.note || '')}</div>
         <div class="cl-muted">${showEvent ? esc(x.e.title) : esc(x.kind === 'concert' ? '' : x.note || '')}${x.kind === 'practice' && attend ? ` ・ 出る ${attend}人` : ''}</div>
       </div></div>`;
@@ -1050,10 +1059,10 @@
       body += `<div class="cl-card cl-poll${p.decided ? ' done' : ''}" data-poll="${esc(p.id)}">
         <div class="cl-poll-hd"><b>${esc(p.title)}</b><span class="cl-kind k-${p.kind}">${KIND[p.kind]}</span>${p.deadline && !p.decided ? `<span class="cl-muted">しめきり ${esc(fmtDate(p.deadline))}</span>` : ''}<button class="cl-x" data-act="poll-menu" aria-label="ほかの操作">…</button></div>
         ${p.place ? `<div class="cl-muted">場所：${esc(p.place)}</div>` : ''}
-        ${p.decided ? `<div class="cl-decided-line">決まりました：<b>${esc(p.dates[p.decided.index])}</b></div>` : ''}
+        ${p.decided ? `<div class="cl-decided-line">決まりました：<b>${esc(p.dates[p.decided.index])}</b>${holTag(p.dates[p.decided.index])}</div>` : ''}
         <table class="cl-mx"><thead><tr><th>候補</th><th>○</th><th>△</th><th>×</th>${!p.decided && isMember() ? '<th>あなた</th>' : ''}</tr></thead><tbody>
         ${p.dates.map((d, i) => `<tr class="${counts[i].score === best && best > 0 ? 'best' : ''}${p.decided && p.decided.index === i ? ' chosen' : ''}">
-          <td>${esc(d)}</td><td class="o">${counts[i].o}</td><td class="s">${counts[i].s}</td><td class="x">${counts[i].x}</td>
+          <td>${esc(d)}${holTag(d)}</td><td class="o">${counts[i].o}</td><td class="s">${counts[i].s}</td><td class="x">${counts[i].x}</td>
           ${!p.decided && isMember() ? `<td class="cl-osx">${['o', 's', 'x'].map((k) => `<button class="${mine[i] === k ? 'on ' + k : ''}" data-act="poll-ans" data-i="${i}" data-v="${k}">${{ o: '○', s: '△', x: '×' }[k]}</button>`).join('')}</td>` : ''}
         </tr>`).join('')}
         </tbody></table>
@@ -1075,7 +1084,7 @@
     const list = e.sched.slice().sort((a, b) => a.date.localeCompare(b.date) || (a.time || '').localeCompare(b.time || ''));
     let sb = list.map((s) => `<div class="cl-card cl-sched${s.date < t ? ' done' : ''}" data-sched="${esc(s.id)}">
       <div class="cl-date k-${s.kind}">${(() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.date); const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return `<span>${Number(m[2])}月</span><b>${Number(m[3])}</b><span>${WEEK[dt.getDay()]}</span>`; })()}</div>
-      <div class="cl-sched-body"><div class="cl-kind k-${s.kind}">${KIND[s.kind]}</div><div class="cl-sched-main">${esc([s.time && (s.time + (s.end ? '〜' + s.end : '')), s.place].filter(Boolean).join('　') || '時間・場所は未定')}</div>${s.note && s.note !== s.place ? `<div class="cl-muted">${esc(s.note)}</div>` : ''}</div>
+      <div class="cl-sched-body"><div class="cl-kind k-${s.kind}">${KIND[s.kind]}</div>${holTag(s.date)}<div class="cl-sched-main">${esc([s.time && (s.time + (s.end ? '〜' + s.end : '')), s.place].filter(Boolean).join('　') || '時間・場所は未定')}</div>${s.note && s.note !== s.place ? `<div class="cl-muted">${esc(s.note)}</div>` : ''}</div>
       ${isMember() ? '<button class="cl-x" data-act="sched-menu" aria-label="ほかの操作">…</button>' : ''}</div>`).join('');
     if (/^\d{4}-\d{2}-\d{2}$/.test(e.date)) sb += schedCard({ e, kind: 'concert', date: e.date, time: e.gather ? `集合 ${e.gather}` : e.time, place: e.place, note: '' }, false);
     if (!sb) sb = '<div class="cl-card cl-muted cl-center">まだ予定はありません</div>';
@@ -1565,7 +1574,7 @@
     const row = (v) => {
       const m = /^(\d{4}-\d{2}-\d{2})(?:（.）)?(?:\s*(\d{1,2}:\d{2})〜?)?/.exec(v || '');
       const d = m ? m[1] : '', t = m && m[2] ? m[2].padStart(5, '0') : '';
-      return `<div class="cl-date-row"${v ? ` data-orig="${esc(v)}" data-od="${esc(d)}" data-ot="${esc(t)}"` : ''}><input type="date" class="pd" value="${esc(d)}"><input type="time" class="pt" value="${esc(t)}"><button class="cl-link" data-rm>外す</button></div>`;
+      return `<div class="cl-date-row"${v ? ` data-orig="${esc(v)}" data-od="${esc(d)}" data-ot="${esc(t)}"` : ''}><input type="date" class="pd" value="${esc(d)}"><input type="time" class="pt" value="${esc(t)}"><button class="cl-link" data-rm>外す</button><div class="cl-day-note">${dayNote(d)}</div></div>`;
     };
     const KINDS = [['practice', '練習'], ['party', '打ち上げ'], ['concert', '本番'], ['other', 'そのほか']];
     let kind = edit ? p.kind : 'practice';
@@ -1573,6 +1582,7 @@
       <label class="cl-field"><span>何の日程？</span><input id="clPlTitle" maxlength="60" value="${esc(edit ? p.title : '練習')}" placeholder="例：2月の練習、打ち上げ"></label>
       ${edit ? '' : `<div class="cl-seg small" id="clPlKind">${KINDS.map(([k, l]) => `<button data-v="${k}" class="${k === kind ? 'on' : ''}">${l}</button>`).join('')}</div>`}
       <div class="cl-field"><span>候補の日（時間はなくてもOK）</span><div id="clPlDates">${edit ? p.dates.map(row).join('') : row() + row() + row()}</div><button class="cl-link" id="clPlAdd">＋ 候補を足す</button></div>
+      <details class="cl-who cl-hol-list"><summary>これからの祝日を見る</summary>${Holidays.upcoming(today(), 8).map((h) => `<div>${esc(fmtDate(h.date))} <span class="cl-hol">${esc(h.name)}</span></div>`).join('')}</details>
       ${edit ? '<div class="cl-muted">そのままの候補は、みんなの答えも残ります。日にち・時間を変えた候補と外した候補は、答えが消えます。足した日は、みんなに知らせが届きます。</div>' : ''}
       <label class="cl-field"><span>場所（わかれば）</span><input id="clPlPlace" maxlength="120" value="${esc(edit ? p.place || '' : '')}"></label>
       <label class="cl-field"><span>しめきり</span><input id="clPlDeadline" type="date" value="${esc(edit ? p.deadline || '' : '')}"></label>
@@ -1583,6 +1593,9 @@
       const t = sh.querySelector('#clPlTitle');
       if (['練習', '打ち上げ', '本番', 'そのほか'].includes(t.value)) t.value = b.textContent;
     }));
+    // 日にちを選んだら、すぐ下に曜日と祝日を出す
+    const showDay = (ev) => { if (ev.target.classList.contains('pd')) ev.target.parentElement.querySelector('.cl-day-note').innerHTML = dayNote(ev.target.value); };
+    ['input', 'change'].forEach((t) => sh.querySelector('#clPlDates').addEventListener(t, showDay));
     sh.querySelector('#clPlAdd').addEventListener('click', () => sh.querySelector('#clPlDates').insertAdjacentHTML('beforeend', row()));
     sh.addEventListener('click', (ev) => { const rm = ev.target.closest('[data-rm]'); if (rm) rm.parentElement.remove(); });
     sh.querySelector('#clPlGo').addEventListener('click', async () => {
@@ -1607,7 +1620,7 @@
     const counts = p.dates.map((_, i) => Object.values(p.answers).filter((a) => a[i] === 'o').length);
     const best = counts.indexOf(Math.max(...counts));
     const sh = sheet('日にちを決める', `
-      <div class="cl-radio">${p.dates.map((d, i) => `<label><input type="radio" name="clPd" value="${i}" ${i === best ? 'checked' : ''}> ${esc(d)} <span class="cl-muted">○${counts[i]}</span></label>`).join('')}</div>
+      <div class="cl-radio">${p.dates.map((d, i) => `<label><input type="radio" name="clPd" value="${i}" ${i === best ? 'checked' : ''}> ${esc(d)}${holTag(d)} <span class="cl-muted">○${counts[i]}</span></label>`).join('')}</div>
       <label class="cl-field"><span>場所</span><input id="clPdPlace" maxlength="120" value="${esc(p.place || '')}"></label>
       <button class="cl-btn y wide" id="clPdGo">この日に決める（みんなに知らせます）</button>`);
     sh.querySelector('#clPdGo').addEventListener('click', async () => {
@@ -1622,12 +1635,13 @@
     s = s || { kind: 'practice', date: '', time: '', end: '', place: '', note: '' };
     const sh = sheet(isNew ? '予定を書く' : '予定を直す', `
       <div class="cl-seg small" id="clScKind">${[['practice', '練習'], ['party', '打ち上げ'], ['other', 'そのほか']].map(([k, l]) => `<button data-v="${k}" class="${s.kind === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <label class="cl-field"><span>日にち</span><input id="clScDate" type="date" value="${esc(s.date)}"></label>
+      <label class="cl-field"><span>日にち</span><input id="clScDate" type="date" value="${esc(s.date)}"><div class="cl-day-note" id="clScDay">${dayNote(s.date)}</div></label>
       <div class="cl-row"><label class="cl-field"><span>はじまり</span><input id="clScTime" type="time" value="${esc(s.time)}"></label><label class="cl-field"><span>おわり</span><input id="clScEnd" type="time" value="${esc(s.end)}"></label></div>
       <label class="cl-field"><span>場所</span><input id="clScPlace" maxlength="120" value="${esc(s.place)}"></label>
       <label class="cl-field"><span>メモ</span><input id="clScNote" maxlength="300" value="${esc(s.note)}"></label>
       <div class="cl-row"><button class="cl-btn y" id="clScSave">${isNew ? '予定に入れる（みんなに知らせます）' : '保存する'}</button>${!isNew ? '<button class="cl-btn r" id="clScDel">消す</button>' : ''}</div>`);
     let kind = s.kind;
+    ['input', 'change'].forEach((t) => sh.querySelector('#clScDate').addEventListener(t, (ev) => { sh.querySelector('#clScDay').innerHTML = dayNote(ev.target.value); }));
     sh.querySelectorAll('#clScKind button').forEach((b) => b.addEventListener('click', () => {
       kind = b.dataset.v;
       sh.querySelectorAll('#clScKind button').forEach((x) => x.classList.toggle('on', x === b));

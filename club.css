@@ -379,6 +379,12 @@ table.cl-kv { width: 100%; border-collapse: collapse; margin-top: 10px; font-siz
 .cl-arr-row input { font: inherit; font-size: 15px; border: 1.5px solid var(--cl-line); border-radius: 10px; padding: 8px; min-width: 0; }
 .cl-date-row { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; margin-bottom: 6px; }
 .cl-date-row input { font: inherit; font-size: 15px; border: 1.5px solid var(--cl-line); border-radius: 10px; padding: 8px; min-width: 0; }
+.cl-day-note { grid-column: 1 / -1; font-size: 13px; color: var(--cl-muted); padding-left: 4px; }
+.cl-day-note:empty { display: none; }
+.cl-day-note .hol { color: #C2371B; font-weight: 500; }
+.cl-day-note .sat { color: #1450B4; }
+.cl-hol { color: #C2371B; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.cl-hol-list { margin: 0 0 12px; line-height: 1.9; }
 .cl-pick-photos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .cl-pick-photos img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
 .cl-pick-photos span { font-size: 12px; background: var(--cl-paper); border-radius: 8px; padding: 6px 8px; }

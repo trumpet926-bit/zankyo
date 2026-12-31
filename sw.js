@@ -33,6 +33,7 @@ const FILES = [
   'js/devlog.js',
   'js/notice.js',
   'js/part-order.js',
+  'js/holidays.js',
   'js/club-core.js',
   'js/club-api.js',
   'js/score-view.js',
