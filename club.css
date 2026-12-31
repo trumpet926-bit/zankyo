@@ -379,12 +379,35 @@ table.cl-kv { width: 100%; border-collapse: collapse; margin-top: 10px; font-siz
 .cl-arr-row input { font: inherit; font-size: 15px; border: 1.5px solid var(--cl-line); border-radius: 10px; padding: 8px; min-width: 0; }
 .cl-date-row { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; margin-bottom: 6px; }
 .cl-date-row input { font: inherit; font-size: 15px; border: 1.5px solid var(--cl-line); border-radius: 10px; padding: 8px; min-width: 0; }
-.cl-day-note { grid-column: 1 / -1; font-size: 13px; color: var(--cl-muted); padding-left: 4px; }
-.cl-day-note:empty { display: none; }
-.cl-day-note .hol { color: #C2371B; font-weight: 500; }
-.cl-day-note .sat { color: #1450B4; }
+.cl-date-row { align-items: center; row-gap: 2px; margin-bottom: 0; padding: 6px 0; border-top: 1px dashed var(--cl-line); }
+.cl-date-row > b { font-size: 15px; font-weight: 500; }
+.cl-day-note { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--cl-muted); }
+.cl-day-note .cl-link { flex: none; margin-left: auto; padding: 4px 2px; }
+.cl-picked { font-size: 13px; color: var(--cl-muted); margin: 10px 0 6px; }
+.cl-picked b { font-size: 15px; font-weight: 500; color: var(--cl-ink); }
+/* アプリの中のカレンダー */
+.cl-cal { background: #fff; border: 1.5px solid var(--cl-line); border-radius: 14px; padding: 8px; user-select: none; -webkit-user-select: none; }
+.cl-cal-hd { display: flex; justify-content: space-between; align-items: center; }
+.cl-cal-hd b { font-size: 17px; font-weight: 500; }
+.cl-cal-hd button { width: 48px; height: 44px; border: 0; background: none; font: inherit; font-size: 26px; line-height: 1; color: var(--cl-blue); cursor: pointer; }
+.cl-cal-hd button:disabled { opacity: 0.25; }
+.cl-cal-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.cl-cal-w span { text-align: center; font-size: 12px; color: var(--cl-muted); padding: 2px 0 4px; }
+.cl-cal-g button { display: flex; flex-direction: column; align-items: center; min-height: 54px; padding: 4px 0 3px; border: 0; border-radius: 10px; background: none; font: inherit; color: var(--cl-ink); cursor: pointer; touch-action: manipulation; }
+.cl-cal-g button b { font-size: 17px; font-weight: 500; line-height: 1.2; }
+.cl-cal-g button small { font-size: 9px; line-height: 1.15; overflow-wrap: anywhere; }
+.cl-cal-g button em { display: flex; gap: 3px; margin-top: auto; height: 6px; }
+.cl-cal-g .hol { color: #C2371B; }
+.cl-cal-g .sat { color: #1450B4; }
+.cl-cal-g button.today { box-shadow: inset 0 0 0 1.5px var(--cl-line); }
+.cl-cal-g button.on { background: var(--cl-blue); color: #fff; }
+.cl-cal-g button:disabled { opacity: 0.3; cursor: default; }
+.cl-cal u { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--cl-yellow); }
+.cl-cal u.c { background: var(--cl-red); }
+.cl-cal .on u { box-shadow: 0 0 0 1px #fff; }
+.cl-cal-key { font-size: 11.5px; color: var(--cl-muted); text-align: right; padding: 4px 4px 0; }
+.cl-cal-key u { margin-right: 4px; vertical-align: 1px; }
 .cl-hol { color: #C2371B; font-size: 12px; font-weight: 500; white-space: nowrap; }
-.cl-hol-list { margin: 0 0 12px; line-height: 1.9; }
 .cl-pick-photos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .cl-pick-photos img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
 .cl-pick-photos span { font-size: 12px; background: var(--cl-paper); border-radius: 8px; padding: 6px 8px; }
