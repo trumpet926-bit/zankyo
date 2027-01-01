@@ -1117,7 +1117,7 @@
       if (keys.length) {
         const myName = isMember() ? S().members[me()].name : '';
         body += `<h3 class="cl-h3">譜割</h3><div class="cl-card cl-part-card"><div class="cl-mx-wrap"><table class="cl-part"><thead><tr><th></th>${e.program.map((p) => `<th>${esc(((songOf(p.songId) || {}).title || '').slice(0, 8))}</th>`).join('')}</tr></thead><tbody>
-          ${keys.map((k) => `<tr class="${k === me() || nameOf(k) === myName ? 'me' : ''}"><th>${esc(nameOf(k))}</th>${e.program.map((p) => `<td><button data-act="part" data-song="${esc(p.songId)}" data-member="${esc(k)}" ${!past && isMember() ? '' : 'disabled'}>${esc(p.parts[k] || '')}</button></td>`).join('')}</tr>`).join('')}
+          ${keys.map((k) => `<tr class="${k === me() || nameOf(k) === myName ? 'me' : ''}"><th><span>${esc(nameOf(k))}</span></th>${e.program.map((p) => `<td><button data-act="part" data-song="${esc(p.songId)}" data-member="${esc(k)}" ${!past && isMember() ? '' : 'disabled'}>${esc(p.parts[k] || '')}</button></td>`).join('')}</tr>`).join('')}
         </tbody></table></div><div class="cl-muted">黄色の行が自分のパート。${!past && isMember() ? 'ます目をたたくと書きかえられます。' : ''}</div></div>`;
       }
     }

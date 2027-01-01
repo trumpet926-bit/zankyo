@@ -327,6 +327,9 @@ table.cl-mx { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-
 table.cl-part { border-collapse: separate; border-spacing: 3px; font-size: 12.5px; min-width: 100%; }
 .cl-part th { font-size: 11px; color: var(--cl-muted); font-weight: 500; text-align: left; white-space: nowrap; padding-right: 4px; }
 .cl-part thead th { text-align: center; }
+/* 横に動かしても、左の名前は見えたまま（長い名前は折り返す） */
+.cl-part tr > th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: -3px 0 0 #fff, 3px 0 0 #fff; }
+.cl-part tbody th span { display: block; width: max-content; max-width: 84px; white-space: normal; overflow-wrap: anywhere; }
 .cl-part td button { width: 100%; min-width: 58px; min-height: 34px; border: 0; background: var(--cl-cream); border-radius: 7px; font: inherit; font-size: 12.5px; padding: 4px; cursor: pointer; color: var(--cl-ink); }
 .cl-part td button:disabled { cursor: default; }
 .cl-part tr.me td button { background: var(--cl-soft); font-weight: 500; }
