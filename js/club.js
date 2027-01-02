@@ -582,7 +582,7 @@
       <p>名前を入れると、イベントの出欠・曲えらび・日程・会計係・写真が使えるようになります。前にスレッド（お知らせ）で入れた名前でかまいません。</p>
       <label class="cl-field"><span>名前</span><input id="clRegName" maxlength="20" value="${esc(name)}" placeholder="例：石橋"></label>
       <label class="cl-field"><span>楽器（パート）</span><input id="clRegPart" maxlength="20" placeholder="例：トランペット"></label>
-      <p class="cl-muted">べつの端末（タブレットなど）で登録ずみなら、同じ名前を入れるとつながります。</p>
+      <p class="cl-muted">べつの端末（タブレットなど）で登録ずみのときや、履歴を消して名前が消えたときは、前と同じ名前を入れるとつながります。読んだ印や設定も戻ります。</p>
       <button class="cl-btn y wide" data-act="register">登録する</button>
     </div>`;
   }
@@ -621,6 +621,13 @@
       glowCm.delete(c.id);
       document.querySelectorAll(`[data-cm="${CSS.escape(c.id)}"]`).forEach((el) => el.classList.remove('cl-comment-new'));
     }), 10000);
+    updateCmBand();
+  }
+  // べつの端末・控えで見たぶんを合わせる（keep.js）。since は、登録し直して控えから戻すときだけ
+  function mergeSeenPosts(map, since) {
+    Object.keys(map).forEach((id) => { if (id !== '_since') seenCm[id] = Math.max(seenCm[id] || 0, map[id]); });
+    if (since) seenCm._since = Math.min(seenCm._since || since, since);
+    saveSeenCm();
     updateCmBand();
   }
   // ホームの上の帯：「💬 新しいコメントが N件」。押すと、その投稿へ
@@ -1977,7 +1984,7 @@
   }
   // メンバー登録の早い順の名前（顔のキャラクターを、かぶらないように割りあてる順）
   const memberNames = () => Object.values(S().members).sort((a, b) => (a.at || 0) - (b.at || 0)).map((m) => m.name);
-  window.ClubUI = { attachRecording, refresh, isMember, eventOfNotice, tagChoices, tagNotice, openEvent, myName: myMemberName, renameMe, memberNames, loaded: () => !!(data && data.state) };
+  window.ClubUI = { attachRecording, refresh, isMember, eventOfNotice, tagChoices, tagNotice, openEvent, myName: myMemberName, renameMe, memberNames, toast, seenPosts: () => seenCm, mergeSeenPosts, loaded: () => !!(data && data.state) };
 
   // ---------- 残響のページ（ロゴを5回）：終わったイベントを年表に ----------
   window.renderZankyoTimeline = function () {
@@ -2071,6 +2078,7 @@
           settings.noticeName = name;
           if (typeof saveSettings === 'function') saveSettings(settings);
         }
+        if (r && window.keepRegistered) keepRegistered(); // 前の読んだ印と設定を戻す
         break;
       }
       case 'new-comments': {

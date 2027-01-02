@@ -52,7 +52,7 @@
     const seen = seenIds();
     ids.forEach((id) => seen.add(id));
     try {
-      localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-200)));
+      localStorage.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-1000)));
     } catch (e) {
       // 保存できなくても、次に開いたときにもう一度「新着」になるだけ
     }
@@ -762,6 +762,8 @@
       // 数字を出せない端末もある
     }
   }
+
+  window.noticeRefreshBadge = renderBadge; // 読んだ印を控えと合わせたとき（keep.js）
 
   async function refreshBadge(force = false) {
     try {

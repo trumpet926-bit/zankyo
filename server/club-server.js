@@ -12,8 +12,9 @@ const CLUB_FOLDER_NAME = '残響 イベント';
 const CLUB_DATA_NAME = '残響 運営データ.json';
 const CLUB_FILE_MAX = 30 * 1024 * 1024; // 1つ30MBまで
 const CLUB_LINK = 'https://trumpet926-bit.github.io/zankyo/';
+const CLUB_KEEP_NAME = '残響 読んだ印と設定の控え.json'; // メンバーごと。本人にだけ返す
 const CLUB_CACHE = 'club-state-v1';
-const CLUB_SERVER_VERSION = '2026.12.21-1'; // 貼り直したかを確かめる番号
+const CLUB_SERVER_VERSION = '2027.01.02-1'; // 貼り直したかを確かめる番号
 
 function clubFolder_() {
   const props = PropertiesService.getScriptProperties();
@@ -96,6 +97,45 @@ function clubWrite_(state) {
   }
 }
 
+// 読んだ印と設定の控え（運営データとはべつのファイル）
+function clubKeepFile_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('CLUB_KEEP');
+  if (id) {
+    try {
+      const f = DriveApp.getFileById(id);
+      if (!f.isTrashed()) return f;
+    } catch (e) {}
+  }
+  const file = clubFolder_().createFile(CLUB_KEEP_NAME, '{}', 'application/json');
+  props.setProperty('CLUB_KEEP', file.getId());
+  return file;
+}
+
+// keep があれば合わせて置き、なければ読むだけ。どちらも、その人の控えを返す
+function clubKeep_(req) {
+  const actor = clubActor_(clubReadCached_(), req);
+  if (!actor.member) return { ok: false, error: 'member' };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const file = clubKeepFile_();
+    const all = JSON.parse(file.getBlob().getDataAsString('UTF-8') || '{}');
+    const old = all[actor.member] || {};
+    if (!req.keep) return { ok: true, keep: old };
+    const merged = ClubCore.keepMerge(old, req.keep);
+    merged.at = old.at || 0;
+    if (!old.at || JSON.stringify(merged) !== JSON.stringify(old)) { // 変わったときだけ書く
+      merged.at = Date.now();
+      all[actor.member] = merged;
+      file.setContent(JSON.stringify(all));
+    }
+    return { ok: true, keep: merged };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function clubNewId_() {
   return Utilities.getUuid().replace(/-/g, '').slice(0, 12).toLowerCase();
 }
@@ -164,6 +204,8 @@ function clubGet_(p) {
 
 // ---------- 書く（POST） ----------
 function clubPost_(req) {
+  if (req.action === 'club-keep') return clubKeep_(req);
+
   if (req.action === 'club-upload') {
     const state = clubReadCached_();
     const actor = clubActor_(state, req);

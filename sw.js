@@ -38,6 +38,7 @@ const FILES = [
   'js/club-api.js',
   'js/score-view.js',
   'js/club.js',
+  'js/keep.js',
   'js/sync.js',
   'js/sync-ui.js',
   'js/ensemble.js',

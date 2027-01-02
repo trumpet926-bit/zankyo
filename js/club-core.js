@@ -663,8 +663,44 @@ var ClubCore = (function () {
     return state;
   }
 
+  // 読んだ印と設定の控え（メンバーごと。全体の state とはべつに置き、本人にだけ返す）
+  // 読んだ印は合わせる（新しいほう）。設定は、送られてきたときだけ置きかえる
+  function keepMerge(old, inc) {
+    var a = obj(old), b = obj(inc), MAX = 1000;
+    var okId = function (id) { return /^[\w:.-]{1,60}$/.test(id) && id !== '__proto__'; };
+    var has = {}, seen = [];
+    arr(a.seen).concat(arr(b.seen)).forEach(function (id) {
+      id = String(id);
+      if (!okId(id) || has['k' + id]) return;
+      has['k' + id] = true;
+      seen.push(id);
+    });
+    var times = function (x, y) {
+      var m = {};
+      [obj(x), obj(y)].forEach(function (src) {
+        Object.keys(src).forEach(function (id) {
+          var t = num(src[id]);
+          if (okId(id) && t > 0) m[id] = Math.max(m[id] || 0, t);
+        });
+      });
+      var res = {};
+      Object.keys(m).sort(function (p, q) { return m[q] - m[p]; }).slice(0, MAX).forEach(function (id) { res[id] = m[id]; });
+      return res;
+    };
+    var since = [num(a.since), num(b.since)].filter(function (t) { return t > 0; });
+    var settings = {};
+    var src = obj(b.settings || a.settings);
+    Object.keys(src).filter(function (k) { return /^[A-Za-z0-9]{1,30}$/.test(k); }).slice(0, 60).forEach(function (k) {
+      var v = src[k];
+      if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) settings[k] = v;
+      else if (typeof v === 'string') settings[k] = v.slice(0, 60);
+    });
+    return { seen: seen.slice(-MAX), threads: times(a.threads, b.threads), posts: times(a.posts, b.posts), since: since.length ? Math.min.apply(null, since) : 0, settings: settings };
+  }
+
   return {
     apply: apply,
+    keepMerge: keepMerge,
     viewFor: viewFor,
     seed: seed,
     emptyState: emptyState,

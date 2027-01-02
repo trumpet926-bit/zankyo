@@ -127,6 +127,21 @@ const ClubAPI = (function () {
     return data;
   }
 
+  // 読んだ印と設定の控え（keep.js）。k が null なら読むだけ。返事：{ ok, keep }
+  async function keep(k) {
+    if (mock) {
+      const m = ClubCore.memberByDevice(mockLoad(), reader());
+      if (!m) return { ok: false, error: 'member' };
+      const all = JSON.parse(localStorage.getItem('zankyo-club-mock-keep') || '{}');
+      if (k) {
+        all[m.id] = Object.assign(ClubCore.keepMerge(all[m.id], k), { at: Date.now() });
+        localStorage.setItem('zankyo-club-mock-keep', JSON.stringify(all));
+      }
+      return { ok: true, keep: all[m.id] || {} };
+    }
+    return post({ action: 'club-keep', reader: reader(), keep: k || undefined });
+  }
+
   // ファイルを送る（写真は先に小さくしておく）。返事：{ ok, file: { id, name, mime } }
   async function upload(blob, name) {
     const data = await blobToBase64Data(blob);
@@ -177,5 +192,5 @@ const ClubAPI = (function () {
     return b;
   }
 
-  return { load, op, upload, file, cached, mock, preview, reader };
+  return { load, op, keep, upload, file, cached, mock, preview, reader };
 })();
