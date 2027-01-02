@@ -13,6 +13,7 @@
   const CONTACT_SMS = '09049701484';
   const CONTACT_MAIL = 'trumpet926@gmail.com';
   const SEEN_KEY = 'practice-app-notice-seen';
+  const READ_QUEUE_KEY = 'practice-app-notice-read-queue'; // 「読みました」をまだ受け取り口へ送れていないお知らせの id
   const TOKEN_KEY = 'practice-app-notice-token';
   const INTRO_KEY = 'practice-app-notice-intro'; // 「お知らせができました」の案内を見終わったか
   const LIST_KEY = 'practice-app-notice-list'; // とっておいた一覧 { items, at }
@@ -730,6 +731,9 @@
   // an updated notice counts as new again: it is "seen" per version (id, or id:time of the last update)
   const seenKey = (n) => (n.edited ? `${n.id}:${n.edited}` : n.id);
 
+  // 既読にしたあとも、スレッドの画面を閉じるまでは「新着」の印を残すもの（どれが新しいかわかるように）
+  const shownNew = new Set();
+
   function unreadItems() {
     const seen = seenIds();
     return items.filter((n) => !seen.has(seenKey(n)));
@@ -820,7 +824,7 @@
     const seen = seenIds();
     [...items].sort((x, y) => lastAt(y) - lastAt(x)).forEach((n) => {
       const card = document.createElement('article');
-      card.className = 'notice-item thread-card th-c' + (hashOf(n.id) % 4) + (!seen.has(seenKey(n)) ? ' fresh' : '') + (isHot(n) ? ' hot' : '');
+      card.className = 'notice-item thread-card th-c' + (hashOf(n.id) % 4) + (!seen.has(seenKey(n)) || shownNew.has(seenKey(n)) ? ' fresh' : '') + (isHot(n) ? ' hot' : '');
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       const head = document.createElement('div');
@@ -1257,6 +1261,7 @@
   // threadId があれば、そのスレッドを開く（通知から。とっておいた一覧にあれば、読み直しを待たずにすぐ出す）
   async function openNotice(threadId) {
     hideIntro();
+    shownNew.clear();
     openId = threadId && items.some((x) => x.id === threadId) ? threadId : null; // ふつうは開くたびにスレッドの一覧から
     $('noticeView').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -1276,11 +1281,15 @@
     force = force || arrived || listOld();
     const cached = loadedAt && Date.now() - loadedAt < LIST_KEEP;
     let loadFailed = false;
-    if (cached) renderList();
+    if (cached) {
+      markRead(); // ネットを待たずに、すぐ既読にする
+      renderList();
+    }
     if (!cached || force) {
       if (!cached) $('noticeList').innerHTML = '<p class="note notice-empty">読み込んでいます…</p>';
       try {
         await loadList(true);
+        markRead();
         renderList();
       } catch (e) {
         if (!cached) {
@@ -1306,37 +1315,63 @@
       }
       renderPushStatus();
     }
-    await markRead();
     return !loadFailed;
   }
 
-  // まだ読んでいないお知らせを「読んだ」にする。名前が決まっていれば、読んだことを書いた側に知らせる
-  async function markRead() {
+  // まだ読んでいないお知らせを「読んだ」にする。端末の中ではすぐ既読にして（赤い数字もすぐ減る）、
+  // 名前が決まっていれば、読んだことを書いた側に知らせるのは、うしろで送る
+  function markRead() {
     const fresh = unreadItems();
-    const ids = fresh.map((n) => n.id);
-    const keys = fresh.map(seenKey);
-    if (!ids.length) {
-      renderBadge();
-      return;
+    // 持ち主は名前がなくても読んだことにする。ほかの人は名前を入れるまで「新着」のまま
+    if (fresh.length && (settings.noticeName || isOwner())) {
+      const keys = fresh.map(seenKey);
+      keys.forEach((k) => shownNew.add(k));
+      if (settings.noticeName) saveReadQueue([...readQueue(), ...fresh.map((n) => n.id)]);
+      markSeen(keys);
     }
-    if (!settings.noticeName) {
-      // 持ち主は名前がなくても読んだことにする。ほかの人は名前を入れるまで「新着」のまま
-      if (isOwner()) markSeen(keys);
-      renderBadge();
-      return;
-    }
+    renderBadge();
+    sendReads();
+  }
+
+  function readQueue() {
     try {
-      const res = await post({ action: 'notice-read', reader: readerId(), name: settings.noticeName, ids });
-      if (res.ok) markSeen(keys);
+      const q = JSON.parse(localStorage.getItem(READ_QUEUE_KEY) || '[]');
+      return Array.isArray(q) ? q : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function saveReadQueue(ids) {
+    try {
+      localStorage.setItem(READ_QUEUE_KEY, JSON.stringify([...new Set(ids)].slice(-200)));
+    } catch (e) {
+      // 保存できない端末では、読んだことが書いた側に伝わらないだけ
+    }
+  }
+  // 送れなかったものは残しておき、次に開いたときにもう一度送る
+  let sendingReads = false;
+  async function sendReads() {
+    if (sendingReads || !settings.noticeName) return;
+    sendingReads = true;
+    try {
+      let ids = readQueue().slice(0, 50); // 受け取り口が一度に受け取るのは50件まで
+      while (ids.length) {
+        const sent = new Set(ids);
+        const res = await post({ action: 'notice-read', reader: readerId(), name: settings.noticeName, ids });
+        if (!res.ok) break;
+        saveReadQueue(readQueue().filter((id) => !sent.has(id))); // 送っている間に増えたぶんは残す
+        ids = readQueue().slice(0, 50);
+      }
     } catch (e) {
       // 次に開いたときにもう一度
     }
-    renderBadge();
+    sendingReads = false;
   }
 
   function closeNotice() {
     $('noticeView').hidden = true;
     document.body.style.overflow = '';
+    shownNew.clear();
     renderList();
     renderNudge();
   }
@@ -1379,7 +1414,7 @@
     saveSettings(settings);
     renderName();
     if (sharedPending) applyShared(); // 共有で開いて、名前を入れたところ
-    await markRead();
+    markRead();
     renderList();
     if (localStorage.getItem(TOKEN_KEY)) registerPush().catch(() => {}); // 通知の登録にも名前を入れ直す
   });
